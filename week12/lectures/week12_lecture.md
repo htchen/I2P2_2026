@@ -44,6 +44,39 @@ By the end of this lecture, you should be able to:
 | 2 | What are the exact semantics of copy, assignment, and move? | Implement/test special members including failure paths |
 | 3 | How should production code express ownership with Rule of Zero and smart pointers? | Refactor IntVec and map recursive/final-project lifetimes |
 
+Each hour alternates explanation, lifetime and ownership traces, live coding,
+and short practice. Exercises labelled **Core live** belong to the planned
+classroom route. Exercises labelled **Extension** may move to the Thursday lab
+or independent study when the class needs more time.
+
+### Inline practice routine
+
+For each **Try it now** activity:
+
+1. predict the output, object state, ownership owner, or compiler decision
+   before running code;
+2. name the owner of every resource and the operation that ends its lifetime;
+3. compile valid examples with
+   `c++ -std=c++17 -Wall -Wextra -Wpedantic`, and add
+   `-fsanitize=address,undefined` when the fragment is meant to expose a
+   memory defect;
+4. compare the observation with the hidden solution; and
+5. explain which behavior is a general ownership principle and which part is
+   specific C++ syntax or library support.
+
+Only the question is visible initially. Expand **Reveal solution** after making
+an attempt. Every solution identifies whether its text is terminal output, an
+object-state/ownership trace, a compile-time diagnostic, or a sanitizer report.
+Fragments labelled as defective show a diagnosis; do not copy them into a
+program that you intend to keep.
+
+- **Core live:** part of the planned in-class route.
+- **Extension:** additional practice for the lab or later review.
+
+The core-live activities total about 19 minutes in Hour 1, 19 minutes in Hour
+2, and 19 minutes in Hour 3. The remaining time is for explanation, live
+coding, questions, transitions, and a short break.
+
 ---
 
 ## Hour 1 — Owning representations and deterministic destruction
@@ -53,6 +86,12 @@ By the end of this lecture, you should be able to:
 > → [Shallow-copy failure experiment](#shallow-copy-failure-experiment)
 > → [Size, capacity, and growth invariant](#size-capacity-and-growth-invariant)
 > → [lifetime trace](#hour-1-lifetime-trace)
+
+Week 8 introduced RAII: an object's lifetime controls a resource. Week 9 made
+a class responsible for an invariant, and Week 11 showed that container
+mutation is a lifetime event. This week supplies the missing mechanism: what
+must a class do when its object *owns* a resource and the language copies,
+assigns, moves, or destroys that object?
 
 ### 1. From C allocation to a C++ owning class
 
@@ -77,6 +116,30 @@ or another RAII owner. The purpose of `IntVec` is to understand why those
 owners require coordinated lifetime operations, not to replace them.
 The snippet assumes `count` is a validated nonnegative element count supported
 by the implementation; `{}` value-initializes each integer before it is read.
+
+#### Try it now [Core live] — match the release to the allocation (3 minutes)
+
+Assume `int* values = new int[4]{};`. Classify each statement as the correct
+release, undefined behavior, or a defect that appears only on a second use:
+
+```cpp
+delete[] values;   // (a)
+delete values;     // (b)
+free(values);      // (c)
+delete[] values;   // (d) executed after (a) on the same pointer value
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+Only (a) is the correct release. (b) uses the single-object form for an array
+allocation, and (c) uses the C deallocator for memory obtained from `new[]`;
+both are undefined behavior. (d) deletes memory that was already released, so it
+is a double release; setting the pointer to `nullptr` after (a) would make a
+second `delete[]` harmless but would not fix a second *owner*. This is a
+classification; the fragments are not run, and there is no terminal output.
+
+</details>
 
 ---
 
@@ -130,6 +193,31 @@ running it. Classify the report as an ownership failure rather than merely a bad
 resource, transfer unique ownership, or disable copying. This experiment gives
 Hour 1 a concrete failure whose repair motivates Hour 2.
 
+#### Try it now [Core live] — diagnose a shallow copy (4 minutes)
+
+For a class that owns `int* data_` and has only a destructor
+(`delete[] data_;`), predict whether `original.data_ == copy.data_`, which
+destructor runs first, and what AddressSanitizer reports for:
+
+```cpp
+V original{3};
+V copy = original;
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+The compiler-generated copy constructor copies the pointer value, so both
+`data_` members are equal and refer to one allocation. At the end of `main`,
+`copy` is destroyed first (reverse construction order) and releases the array;
+`original` then deletes the same address. AddressSanitizer reports
+`attempting double-free` with the stack trace of the second `delete[]`. The root
+cause is the missing ownership contract: two objects each believe they are the
+only owner. This is a sanitizer diagnosis; the program has no normal terminal
+output.
+
+</details>
+
 ---
 
 ### Size, capacity, and growth invariant
@@ -158,14 +246,96 @@ void IntVec::reserve(std::size_t requested) {
 For a generic element type, use an RAII temporary so an exception during copying
 cannot leak. The `int` specialization is a teaching step toward `std::vector<T>`.
 
+#### Try it now [Core live] — classify owner states (4 minutes)
+
+Classify each state as valid or invalid under the invariant above and explain
+the first violated line:
+
+| State | `data_` | `size_` | `capacity_` |
+|-------|---------|---------|-------------|
+| A | `nullptr` | 0 | 0 |
+| B | non-null | 5 | 4 |
+| C | `nullptr` | 0 | 3 |
+| D | non-null | 0 | 4 |
+
+Then predict the state after `reserve(2)` and after `reserve(8)` on state D.
+
+<details>
+<summary>Reveal solution</summary>
+
+A is valid and is the empty default state. B violates `size_ <= capacity_`.
+C violates `data_ == nullptr` exactly when `capacity_ == 0` because storage was
+promised but not owned. D is valid: it owns capacity but has no live elements.
+`reserve(2)` returns immediately because `2 <= capacity_`; the state is
+unchanged. `reserve(8)` allocates a replacement, copies zero live elements,
+deletes the old array, and leaves `size_ == 0` with `capacity_ == 8`. This is an
+object-state trace and prints nothing.
+
+</details>
+
 ---
 
 ### Hour 1 lifetime trace
+
+#### Try it now [Core live] — trace construction, scope exit, and return (8 minutes)
 
 Instrument every constructor and destructor with object address, data address,
 size, and capacity. Trace default construction, growth, nested scope exit, and
 return-by-value. Separate guaranteed language behavior from optional copy
 elision; log count is not the abstraction's contract.
+
+Start with a probe type that logs its own lifetime (names stand in for
+addresses) and predict the output:
+
+```cpp
+struct Probe {
+  explicit Probe(const char* n) : name{n} {
+    std::cout << "ctor " << name << '\n';
+  }
+  Probe(const Probe& o) : name{o.name} {
+    std::cout << "copy " << name << '\n';
+  }
+  Probe(Probe&& o) noexcept : name{o.name} {
+    std::cout << "move " << name << '\n';
+  }
+  ~Probe() {
+    std::cout << "dtor " << name << '\n';
+  }
+  const char* name;
+};
+Probe Make() { return Probe{"made"}; }
+
+int main() {
+  Probe outer{"outer"};
+  { Probe inner{"inner"}; }
+  Probe made = Make();
+  std::cout << "end of scope\n";
+}
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output:
+
+```text
+ctor outer
+ctor inner
+dtor inner
+ctor made
+end of scope
+dtor made
+dtor outer
+```
+
+`inner` is destroyed when its block ends. Under C++17, `return Probe{"made"}`
+initializes `made` directly (guaranteed copy elision for a prvalue), so there is
+no copy or move line. Destruction at the end of `main` runs in reverse order
+of construction: `made`, then `outer`. Do not assume elision for a *named* local
+returned from a function; that case is permitted, not guaranteed, so a class
+must still be correct when the copy or move runs.
+
+</details>
 
 ---
 
@@ -207,6 +377,44 @@ IntVec c = std::move(a);  // move construction; a remains valid but unspecified
 `std::move` does not move by itself. It permits overload resolution to select an
 rvalue-reference operation that may transfer resources.
 
+#### Try it now [Core live] — name the selected special member (5 minutes)
+
+For a type that logs each special member, name the operation each line runs and
+predict the log:
+
+```cpp
+Probe a{"a"};
+Probe b = a;
+Probe c{"c"};
+c = a;
+Probe d = std::move(a);
+d = Probe{"tmp"};
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output (destruction lines omitted):
+
+```text
+ctor a
+copy a
+ctor c
+copy= c
+move a
+ctor tmp
+move= a
+```
+
+`b = a` in a declaration is copy *construction*. `c = a` assigns into an
+existing object, so copy assignment runs. `std::move(a)` selects move
+construction for `d`; `a` remains a valid but unspecified object. The prvalue
+`Probe{"tmp"}` selects move assignment, after which the temporary is
+destroyed. This is an overload-resolution trace; no ownership is transferred by
+`std::move` itself.
+
+</details>
+
 ---
 
 ### 4. Deep copying
@@ -247,6 +455,38 @@ IntVec& IntVec::operator=(const IntVec& other) {
 If copying throws, the original object is unchanged. On success, `copy` later
 destroys the old allocation.
 
+#### Try it now [Core live] — prove independent ownership (4 minutes)
+
+Build an `IntVec x` with three pushed values `1, 2, 3` (capacity grows 1, 2, 4),
+then copy it and change the copy's first element:
+
+```cpp
+IntVec y = x;
+y[0] = 99;
+std::cout << x[0] << ' ' << y[0] << ' ' << (x.data() != y.data()) << ' '
+          << y.size() << ' ' << y.capacity() << '\n';
+```
+
+Predict the output. Which values are copied, and what does the destination
+own afterward?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output:
+
+```text
+1 99 1 3 4
+```
+
+The copy allocates a different array, so changing `y[0]` does not affect `x[0]`
+and the pointers differ. The copy constructor copies the `size_` live elements,
+not uninitialized spare capacity, and this implementation duplicates the
+capacity (`4`) so the copy has room to grow. Both objects can be destroyed
+independently, once each.
+
+</details>
+
 ---
 
 ### Construction versus assignment
@@ -260,6 +500,28 @@ destroys the old allocation.
 
 Construction creates lifetime; assignment operates within an existing lifetime.
 This distinction is why one implementation cannot blindly serve every case.
+
+#### Try it now [Core live] — separate construction from assignment (3 minutes)
+
+Classify each line as copy construction, copy assignment, move construction,
+or move assignment, assuming `IntVec a, b;`:
+
+```cpp
+IntVec c = a;
+b = a;
+IntVec d{std::move(b)};
+a = IntVec{2};
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+`IntVec c = a;` is copy construction because it creates `c`. `b = a;` is copy
+assignment into an existing object. `IntVec d{std::move(b)};` is move
+construction. `a = IntVec{2};` is move assignment from a temporary. The `=` in
+a declaration does not mean assignment. This is a classification; no output.
+
+</details>
 
 ---
 
@@ -293,6 +555,31 @@ usually unspecified unless the class documents something stronger.
 Mark resource-transfer moves `noexcept` when true. Standard containers can then
 move elements during reallocation without risking loss of the original data.
 
+#### Try it now [Core live] — trace a moved-from owner (4 minutes)
+
+After `IntVec m = std::move(x);` for the three-element `x` above, predict
+`x.size()`, `x.capacity()`, whether `x.data()` is null, and `m.size()`. Why is
+destroying `x` and `m` safe, and what does `s = std::move(s)` do in the
+implementation above?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output of `x.size() x.capacity() (x.data()==nullptr) m.size()`:
+
+```text
+0 0 1 3
+```
+
+The move constructor copied the three members and reset the source to the empty
+state, so only `m` owns the array and `x` deletes a null pointer. Self-move
+assignment is guarded by `this != &other`; without the guard, `delete[] data_`
+would destroy the array before it was taken, leaving a dangling pointer. A
+moved-from object is only required to be valid and destructible; this class
+documents the stronger empty state.
+
+</details>
+
 ---
 
 ### Exception-safety levels
@@ -311,6 +598,34 @@ Copy-and-swap commonly provides the strong guarantee. A direct assignment that
 deletes old storage before allocating new storage loses the original value when
 allocation throws.
 
+#### Try it now [Core live] — choose the guarantee (3 minutes)
+
+Classify this copy assignment by exception-safety level when `new` throws
+`std::bad_alloc`, and give a repair:
+
+```cpp
+IntVec& IntVec::operator=(const IntVec& other) {
+  delete[] data_;
+  data_ = new int[other.capacity_];
+  std::copy_n(other.data_, other.size_, data_);
+  size_ = other.size_;
+  capacity_ = other.capacity_;
+  return *this;
+}
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+When `new` throws, `data_` still holds the already-deleted pointer, and the
+destructor later deletes it again, so even the invariants are lost: **no
+guarantee**. Repair it by acquiring the replacement first (copy-and-swap, or
+`int* fresh = new int[...]` before `delete[] data_`). If the copy throws, the
+original object is untouched, which is the strong guarantee. This is an
+exception-path analysis; no output.
+
+</details>
+
 ---
 
 ### Aliasing and self-assignment lab
@@ -319,6 +634,30 @@ Test `value = value`, `value = std::move(value)`, assignment between empty and
 nonempty vectors, and copying when capacity exceeds size. Use distinct values to
 detect copying uninitialized capacity instead of logical elements. Force an
 allocation failure through a teaching hook and verify the promised guarantee.
+
+#### Try it now [Extension] — test the aliasing and boundary cases (8 minutes)
+
+Write checks for each case in the previous paragraph, with the expected result
+written before running them.
+
+<details>
+<summary>Reveal solution</summary>
+
+| Case | Expected result |
+|------|-----------------|
+| `value = value` | same size and elements; no self-destruction |
+| `value = std::move(value)` | with the `this != &other` guard, state unchanged |
+| `empty = nonempty` | `empty` equals the source, with its own allocation |
+| `nonempty = empty` | destination becomes size 0; its old array is released |
+| source with `capacity_ > size_` | only `size_` elements copied; distinct values catch copying of uninitialized slots |
+
+For example, with `s = {1, 2, 3}`, `s = s;` followed by `s.size()` and `s[0]`
+prints `3 1`, and `s = std::move(s);` leaves `s.size()` equal to `3`. Run
+these checks under `-fsanitize=address,undefined`; a clean run is evidence of
+no leak or double release, not proof of every state. These are state
+assertions with no required terminal output until the program defines it.
+
+</details>
 
 ---
 
@@ -356,6 +695,36 @@ Now generated copy, move, assignment, and destruction have the correct meaning.
 We implement a raw owning class once to understand the mechanism, then prefer
 the Rule of Zero.
 
+#### Try it now [Core live] — let the member own the resource (4 minutes)
+
+For `struct Holder { std::vector<int> v; };`, predict the output and say which
+special members were written by hand:
+
+```cpp
+Holder h1{{1, 2, 3}};
+Holder h2 = h1;
+h2.v[0] = 9;
+Holder h3 = std::move(h1);
+std::cout << h1.v.size() << ' ' << h2.v[0] << h3.v[0] << '\n';
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output:
+
+```text
+0 91
+```
+
+`h2` is a deep copy through `vector`'s copy constructor, so changing `h2.v[0]`
+leaves `h3.v[0]` as `1`. The move transferred the vector's storage to `h3` and
+left `h1.v` empty (the standard leaves it valid but unspecified; common
+implementations print `0`). No special member was written by hand; the generated
+operations call the member's operations. That is the Rule of Zero.
+
+</details>
+
 ---
 
 ### 7. Smart pointers encode ownership
@@ -381,6 +750,33 @@ run-time overhead and cycles of shared owners leak unless broken with `weak_ptr`
 Borrow with `T&`, `const T&`, or a non-owning `T*` according to nullability.
 Ownership and access are different questions.
 
+#### Try it now [Core live] — move unique ownership (4 minutes)
+
+Predict the output, then identify which line would not compile:
+
+```cpp
+auto a = std::make_unique<int>(42);
+auto b = std::move(a);
+std::cout << (a == nullptr) << ' ' << *b << '\n';
+auto c = b;
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output of the `cout` line (remove the last line before running):
+
+```text
+1 42
+```
+
+`std::move(a)` moves ownership into `b`, leaving `a` null. `auto c = b;` is a
+compile-time error (`use of deleted function ... unique_ptr(const unique_ptr&)`)
+because copying would create two owners of one object. Transfer ownership with
+`std::move` or borrow the pointee with `b.get()` or `*b`.
+
+</details>
+
 ---
 
 ### Unique ownership in a tree
@@ -401,6 +797,35 @@ Recursive destruction is automatic. The type is movable but not copyable unless
 deep copy is explicitly implemented. Search functions can return `Node*` or
 `const Node*` as borrowers while the tree retains ownership.
 
+#### Try it now [Core live] — separate owner from borrower (4 minutes)
+
+With a tree of `10` whose left child is `5`, and a function
+`const Node* Find(const Node* node, int value)` that returns `nullptr` when the
+value is absent, predict the output and say who owns the returned node:
+
+```cpp
+const Node* found = Find(root.get(), 5);
+std::cout << (found ? found->value : -1) << ' '
+          << (Find(root.get(), 7) == nullptr) << '\n';
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output:
+
+```text
+5 1
+```
+
+`root` owns every node; `found` is a non-owning observer and must not be
+deleted. It is valid only while that node remains in the tree, so destroying or
+reassigning `root->left` would invalidate it. A null result is an ordinary
+absent answer here; `optional` or a reference return would express the same
+contract differently.
+
+</details>
+
 ---
 
 ### 8. Explicitly disable unsupported operations
@@ -419,6 +844,31 @@ class Connection {
 
 Compile-time rejection is better than an accidental shallow copy.
 
+#### Try it now [Core live] — read the generated contract (3 minutes)
+
+Assume the `Connection` class above also declares `Connection() = default;`.
+Which lines compile?
+
+```cpp
+Connection a;
+Connection b = a;
+Connection c = std::move(a);
+std::vector<Connection> pool;
+pool.push_back(Connection{});
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+`Connection a;` compiles because the default constructor was declared
+explicitly; declaring a copy constructor would otherwise suppress the implicit
+one. `Connection b = a;` is rejected because the copy constructor is
+deleted. `std::move(a)` selects the defaulted move constructor and compiles.
+`pool.push_back(Connection{})` compiles because the rvalue argument can use the
+move constructor. This is a compile-time classification; no output.
+
+</details>
+
 ---
 
 ### 9. Ownership in the final project
@@ -434,15 +884,62 @@ For each game object, answer:
 The demo may ask you to trace one object's creation, registration, use, removal,
 and destruction through the multi-file codebase.
 
+#### Try it now [Core live] — classify project ownership (4 minutes)
+
+Classify each design as a sound owner, a sound borrower, or a defect, and give a
+one-line repair for each defect:
+
+1. `std::vector<Monster*> monsters;` filled by `new Monster` and never deleted.
+2. `std::vector<std::unique_ptr<Monster>> monsters;` owned by the scene.
+3. A tower stores `Monster* target` for the current frame only.
+4. A timer callback captures `[&monster]` and fires after the scene is cleared.
+
+<details>
+<summary>Reveal solution</summary>
+
+1. Defect: raw owning pointers leak, and deleting elsewhere risks double release.
+   Use `unique_ptr` elements, or store monsters by value in a `vector`.
+2. Sound owner: the scene is the single owner and destruction is automatic.
+3. Sound borrower, provided the pointer is cleared or revalidated before the
+   monster can be removed.
+4. Defect: the callback holds an alias that outlives the object. Capture an ID
+   and look it up when the callback fires, or cancel the callback in the
+   monster's removal path.
+This is an ownership classification with no terminal output.
+
+</details>
+
 ---
 
 ### Hour 3 final-project audit
+
+#### Try it now [Extension] — audit one ownership path (8 minutes)
 
 Choose one tower, monster, scene, and asset. For each, record owner type,
 creation site, transfers, borrowers/callbacks, removal event, and destruction
 site. Flag raw owning pointers, reference captures that may outlive objects, and
 `shared_ptr` without genuine shared lifetime. Propose the smallest Rule-of-Zero
 or `unique_ptr` improvement and describe its integration risk.
+
+<details>
+<summary>Reveal solution</summary>
+
+A complete audit names evidence for each object:
+
+| Object | Owner type | Creation site | Borrowers | Removal event | Destruction site |
+|--------|-----------|---------------|-----------|---------------|------------------|
+| tower | scene `vector<unique_ptr<Tower>>` | `Scene::AddTower` | monster targeting | player sells tower | owner's erase |
+| monster | wave manager | spawn function | towers, UI | health reaches zero | after the update pass |
+| scene | game loop | scene switch | none | next scene request | scope exit |
+| asset | resource cache | first load | sprites | cache clear | cache destructor |
+
+Flag raw owning pointers, reference captures, and `shared_ptr` used without
+shared lifetime. The smallest improvement is usually replacing one owning raw
+pointer with `unique_ptr` and clearing observer pointers in the removal path;
+the integration risk is a borrower that outlives the removed object. This is a
+design trace with no fixed terminal output.
+
+</details>
 
 In Thursday's lab, turn the ownership map into one bounded improvement. Carry it
 through construction, observation, removal, cleanup, tests, and sanitizer
@@ -461,6 +958,29 @@ excluded because it is first presented two days before the exam.
 5. (Optional) Why can reusing a raw child pointer make ownership ambiguous?
 6. (Optional) When is immutable subtree sharing preferable to deep cloning?
 7. Refactor a raw owning member to satisfy the Rule of Zero.
+
+<details>
+<summary>Reveal solutions</summary>
+
+1. Memberwise copy duplicates the pointer value, so two objects own one
+   allocation and both release it.
+2. It must be valid and destructible; assignment and reassignment must work.
+   Its exact value is unspecified unless the class documents more.
+3. `std::vector` can move elements only when the move cannot throw; otherwise
+   it copies to preserve the strong guarantee while reallocating.
+4. Use `unique_ptr` when there is one owner, which is the default; `shared_ptr`
+   is for lifetimes that are genuinely shared.
+5. A raw child pointer does not say whether the parent deletes it, shares it,
+   or only borrows it.
+6. Immutable subtrees can be shared when no transformation mutates them and
+   cycles are impossible or broken with `weak_ptr`.
+7. Replace `int* data_; size_t size_;` with `std::vector<int> values_;` and
+   delete the destructor and the copy and move operations; the generated ones
+   then have the correct meaning.
+
+Items 1–7 are ownership explanations and produce no terminal output.
+
+</details>
 
 ---
 
@@ -517,6 +1037,24 @@ the unique-tree and shared-immutable representations. Mark which subtrees a
 non-mutating transformation must clone, may share, or may only borrow. Then add
 one parent observer and decide whether it must be a `weak_ptr`; a cycle of
 `shared_ptr` owners prevents reference counts from reaching zero.
+
+#### Try it now [Extension] — decide clone, share, or borrow (6 minutes)
+
+For `Add(Literal(2), Input("x"))`, decide for a non-mutating `Simplify`
+transformation which subtrees are cloned, shared, or borrowed in each model.
+
+<details>
+<summary>Reveal solution</summary>
+
+In a unique tree, `Simplify` returns a new owning tree: unchanged subtrees must
+be cloned (or moved if the old tree is consumed), and the old tree is borrowed
+only during traversal. In a shared immutable graph, unchanged subtrees can be
+shared by `shared_ptr<const Node>` and only changed nodes are rebuilt. A
+`parent` link must be a `weak_ptr` (or a raw borrower owned elsewhere), because
+a parent-to-child owner plus a child-to-parent owner is a cycle that is never
+freed. This is a design comparison; no output.
+
+</details>
 
 ---
 
