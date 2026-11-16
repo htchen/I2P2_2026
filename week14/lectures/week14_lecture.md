@@ -48,6 +48,38 @@ By the end of this lecture, you should be able to:
 | 2 | Why does BFS find shortest unweighted distances? | Trace single- and multi-source frontier layers and aggregate target times |
 | 3 | How does a puzzle become an implicit graph with explainable actions? | Implement and test a Water Jugs solver |
 
+Each hour alternates explanation, frontier and visited-state traces, live
+coding, and short practice. Exercises labelled **Core live** belong to the
+planned classroom route. Exercises labelled **Extension** may move to the lab
+or independent study when the class needs more time.
+
+### Inline practice routine
+
+For each **Try it now** activity:
+
+1. predict the visit order, queue contents, distance matrix, path, or compiler
+   decision before running code;
+2. state the search invariant: what *visited*, the frontier, or a component
+   guarantees at that moment;
+3. compile valid examples with
+   `c++ -std=c++17 -Wall -Wextra -Wpedantic`;
+4. compare the observation with the hidden solution; and
+5. explain which behavior is a general graph-search idea and which part is
+   specific C++ container syntax.
+
+Only the question is visible initially. Expand **Reveal solution** after making
+an attempt. Every solution identifies whether its text is terminal output, a
+queue/visited trace, or a design explanation with no output. Unless a problem
+says otherwise, examine adjacency lists in alphabetical order so that traces
+are deterministic.
+
+- **Core live:** part of the planned in-class route.
+- **Extension:** additional practice for the lab or later review.
+
+The core-live activities total about 19 minutes in Hour 1, 19 minutes in Hour
+2, and 19 minutes in Hour 3. The remaining time is for explanation, live
+coding, questions, transitions, and a short break.
+
 ---
 
 ## Hour 1 — Graph representation and depth-first exploration
@@ -63,6 +95,13 @@ By the end of this lecture, you should be able to:
 > **Core implementation:** build the geometric connected-component DFS. The
 > explicit adjacency-list DFS below supplies the traversal skeleton; alternative
 > representations and iterative DFS are optional reading after the summary.
+
+This week combines earlier tools. A `vector<vector<int>>` adjacency list and a
+`queue` are the Week 11 containers; the *visited* record is the same kind of
+lifetime and invariant discipline as Week 9; and the unit tests ask you to
+separate the model from input and output as in Week 8. The search algorithms
+themselves introduce no new C++ syntax, so concentrate on what each data
+structure guarantees at every step.
 
 ### 1. Graph vocabulary
 
@@ -134,6 +173,24 @@ density and operations.
 
 Validate external vertex numbers before converting them to vector indices.
 
+#### Try it now [Core live] — choose a representation (3 minutes)
+
+A map has `V = 1000` vertices and `E = 3000` undirected edges. Estimate the
+number of stored entries for an adjacency matrix and for an adjacency list. Which
+has cheaper neighbor iteration, and what query is cheaper in the matrix?
+
+<details>
+<summary>Reveal solution</summary>
+
+The matrix stores `V × V = 1,000,000` entries. The adjacency list stores
+`V` vectors and `2E = 6,000` neighbor entries, so about 7,000 values in all.
+Iterating the neighbors of one vertex costs O(degree) in the list but O(V) in the
+matrix. The matrix gives an O(1) test of whether a specific edge exists. For a
+sparse graph where traversal dominates, the adjacency list is the better choice.
+This is a size estimate; no program output is implied.
+
+</details>
+
 ---
 
 ### 3. Depth-first search
@@ -192,6 +249,30 @@ When the traversal sees an edge to an already visited vertex, such as `C-A` or
 `C-E`, it does not recurse again. The recursive calls shown above are exactly
 the active DFS stack; returns remove frames in reverse order.
 
+#### Try it now [Core live] — predict the DFS order (4 minutes)
+
+Using the example graph (edges `A-B`, `A-C`, `B-D`, `B-E`, `C-E`, `C-F`) and
+alphabetical neighbor order, predict the vertex order printed by a DFS that
+prints a vertex when it is discovered. What would happen if `visited` were
+omitted?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output:
+
+```text
+A B D E C F 
+```
+
+`A` discovers `B`, then `B` discovers `D`; `D` has no unseen neighbor, so it
+returns to `B`, which discovers `E`; `E` discovers `C` (through the `C-E`
+edge), and `C` discovers `F`. `A`'s second neighbor `C` is already visited when
+`A` finally examines it. Without a visited set the cycle `A-B-E-C-A` would be
+walked forever, so the program would recurse until the call stack overflowed.
+
+</details>
+
 ---
 
 ### 4. Geometric proximity defines an implicit graph
@@ -211,6 +292,31 @@ Connectivity is transitive, while direct proximity is not. If `A` reaches `B`
 and `B` reaches `C`, all three are in one component even when `A` is farther
 than the radius from `C`. Draw edges first; do not classify groups by distance
 from one chosen representative.
+
+#### Try it now [Core live] — evaluate the neighbor predicate (4 minutes)
+
+For radius `5`, evaluate `dx*dx + dy*dy <= radius*radius` for the pairs
+`(0,0)-(3,4)`, `(0,0)-(4,4)`, `(0,0)-(0,0)` with radius `0`, and `(0,0)-(6,8)`.
+Which pairs are adjacent? If `(0,0)-(3,4)` and `(3,4)-(6,8)` are adjacent, is
+`(0,0)-(6,8)` in the same component?
+
+<details>
+<summary>Reveal solution</summary>
+
+Printed as four digits, the results are `1 0 1 0`:
+
+| Pair | Squared distance | Compared with | Adjacent |
+|------|------------------|---------------|----------|
+| `(0,0)-(3,4)` | 25 | 25 | yes (exactly on the boundary) |
+| `(0,0)-(4,4)` | 32 | 25 | no |
+| `(0,0)-(0,0)`, radius 0 | 0 | 0 | yes |
+| `(0,0)-(6,8)` | 100 | 25 | no |
+
+Yes: the two adjacent pairs form the path `(0,0)-(3,4)-(6,8)`, so all three
+stations are connected even though the endpoints are 10 apart. Connectivity is
+transitive; direct proximity is not.
+
+</details>
 
 ---
 
@@ -233,6 +339,28 @@ Unit-test the neighbor predicate independently with identical points, exactly
 on the boundary, just outside the boundary, negative coordinates, and the
 largest permitted coordinates. When the published bounds do not fit safely in
 64 bits, use checked arithmetic or a wider intermediate type.
+
+#### Try it now [Core live] — widen before subtracting (4 minutes)
+
+Coordinates lie in `[-10^9, 10^9]`. For the points `x = 10^9` and `x = -10^9`,
+compute `dx` and `dx*dx + dy*dy` when `dy` also has the same extreme difference.
+Which type is safe, and why is `static_cast<long long>(a - b)` still wrong when
+`a` and `b` are `int`?
+
+<details>
+<summary>Reveal solution</summary>
+
+The coordinate difference is `2 * 10^9`. That value narrowly fits in a 32-bit
+`int` (maximum about `2.147 * 10^9`), but `dx*dx` is about `4 * 10^18` and
+overflows `int` immediately; with slightly larger bounds even the subtraction
+would overflow. In 64-bit arithmetic `dx*dx + dy*dy` is
+`8,000,000,000,000,000,000`, below the largest `long long` value
+`9,223,372,036,854,775,807`, so this contract fits. Casting *after* `a - b` is
+too late for `int` operands: the subtraction has already been performed in `int`.
+Convert each operand first, as in `static_cast<long long>(a) - b`. The printed
+values are `2000000000 8000000000000000000`.
+
+</details>
 
 ---
 
@@ -259,6 +387,29 @@ neighbors. Marking later permits cycles to rediscover the same vertex and can
 cause repeated work or unbounded recursion. Recursive DFS may reach depth V on
 a chain, so an explicit stack is the robust choice when V can be large.
 
+#### Try it now [Core live] — count components with a sweep (4 minutes)
+
+Stations are `(0,0)`, `(3,4)`, `(6,8)`, and `(20,20)`, with radius `5`. Predict
+the component sizes in outer-sweep order. How many DFS starts occur, and why is
+the last station a singleton rather than merely "no neighbor found so far"?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output:
+
+```text
+3 1 
+```
+
+The sweep starts at `(0,0)` and the DFS marks the chain `(0,0)`, `(3,4)`,
+`(6,8)`, giving size 3. The next unvisited station, `(20,20)`, starts a second DFS
+that scans every other station and finds none within radius 5, giving size 1.
+There are two DFS starts, one per component. A singleton is a *completed*
+component of size one, determined after all candidates were checked.
+
+</details>
+
 ---
 
 ### Hour 1 graph lab
@@ -268,6 +419,29 @@ connected components. Then receive a small point set and radius, draw the
 implicit edges, and classify singleton and multi-vertex components without
 materializing an adjacency matrix. Test isolated vertices, an exact-boundary
 edge, a transitive chain, duplicate coordinates, and an empty graph.
+
+#### Try it now [Extension] — plan the component tests (8 minutes)
+
+Write the expected result for each test case named in the previous paragraph
+before implementing the sweep.
+
+<details>
+<summary>Reveal solution</summary>
+
+| Test | Input | Expected component sizes |
+|------|-------|--------------------------|
+| isolated vertices | three far-apart points | `1 1 1` |
+| exact-boundary edge | `(0,0)`, `(3,4)`, radius 5 | `2` |
+| transitive chain | `(0,0)`, `(3,4)`, `(6,8)`, radius 5 | `3` |
+| duplicate coordinates | `(1,1)`, `(1,1)` | `2` (distance 0 is within any radius ≥ 0) |
+| empty graph | no points | no components |
+| invalid input | negative radius | rejected, not silently accepted |
+
+Derive each expected value by hand from the edge definition, not by running the
+implementation first. This is a test plan; the program prints the sizes only
+if it is written to.
+
+</details>
 
 ---
 
@@ -333,6 +507,29 @@ edges because `start == goal`.
 BFS processes vertices in nondecreasing distance from `start`. The first time a
 vertex is discovered, its parent therefore defines a shortest path.
 
+#### Try it now [Core live] — reconstruct from parents (5 minutes)
+
+On the example graph with alphabetical neighbors, give the shortest path returned
+by `ShortestPath` from `A` to `E`, from `A` to `F`, and from `A` to `D`. There are
+two shortest paths to `E`: which does BFS select, and why?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output of the three paths:
+
+```text
+ABE ACF ABD 
+```
+
+`E` is first discovered when `B` is processed, because `B` precedes `C` in the
+queue; its stored parent is therefore `B` and the path is `A-B-E`. The
+alternative `A-C-E` has the same length (two edges), so changing adjacency
+order could select it without changing the distance. Reconstruction follows
+parents from `goal` back to `start` and then reverses the vector.
+
+</details>
+
 ---
 
 ### Layer invariant
@@ -347,6 +544,30 @@ paths. The selected path depends on adjacency order, but its length does not.
 
 Mark a vertex visited when it is enqueued, not when it is removed; otherwise
 many frontier entries may duplicate the same vertex.
+
+#### Try it now [Core live] — compare marking times (3 minutes)
+
+If BFS marked a vertex only when it was removed from the queue, list the queue
+after `A` and `B` have been processed on the example graph. Which vertex appears
+twice?
+
+<details>
+<summary>Reveal solution</summary>
+
+Trace of the queue from front to back (not program output):
+
+```text
+after A: B C
+after B: C D E
+```
+
+If marking happens at removal, `C` has not yet been processed and so cannot
+block `E` from being enqueued again when `C` is later examined: the queue would
+then contain `E` twice, once from `B` and once from `C`. Marking at enqueue makes
+the second discovery of `E` fail immediately and keeps each vertex in the queue
+at most once.
+
+</details>
 
 For the same graph and neighbor order, BFS discovers `A, B, C, D, E, F` by
 layers. Solid arrows are first-discovery parent edges; the dotted `C-E` edge
@@ -456,10 +677,63 @@ answer a different question. Counting targets as they are discovered is also
 valid, but a final scan often gives a simpler invariant and keeps target
 classification independent of queue order.
 
+#### Try it now [Core live] — aggregate the targets (3 minutes)
+
+Using the distance matrix from the previous activity, with targets at `(0,3)`
+(distance 5) and `(2,3)` (distance 3), compute the completion time and the
+sum of target distances. Which one answers "when are all targets covered?", and
+what should be returned when a target is unseen?
+
+<details>
+<summary>Reveal solution</summary>
+
+The completion time is the maximum, `5`; the sum, `8`, answers a different
+question (total travel by a single agent visiting each). If any target keeps the
+unseen sentinel, completion is impossible and the result must be an explicit
+failure such as `std::nullopt`, not a large number that can be mistaken for a
+time. With no targets, the specification must say whether the result is `0` or
+an invalid-input error.
+
+</details>
+
 Trace a small map with two sources, one wall-separated target, and one target
 equidistant from both sources. Record the queue by layers and the distance
 matrix after each layer. Then remove one wall and identify exactly which result
 changes.
+
+#### Try it now [Core live] — trace multi-source layers (6 minutes)
+
+For this map (`S` source, `T` required target, `#` wall, `.` open), compute the
+final distance matrix with all sources at distance zero:
+
+```text
+S.#T
+..#.
+S..T
+```
+
+Which layer first reaches the upper `T`, and how does the answer change if the
+open cell directly below it were a wall?
+
+<details>
+<summary>Reveal solution</summary>
+
+Final distances (`-1` means unseen; one row per line):
+
+```text
+0 1 -1 5
+1 2 -1 4
+0 1 2 3
+```
+
+Layer 0 contains both sources. The lower `T` is reached in layer 3 by moving
+right along the bottom row. The upper `T` is reached in layer 5, because the
+wall column forces the path around through `(2,3)` and `(1,3)`. A wall at
+`(1,3)` removes that detour, leaving the upper `T` unseen, so completion would be
+impossible rather than a larger number. Seeding both sources before the first pop
+makes each cell's distance the nearest-source distance.
+
+</details>
 
 Multi-source BFS assumes interchangeable sources, unit-time edges, and one
 arrival-time objective. Competing agents with different speeds or effects need
@@ -482,6 +756,22 @@ BFS minimizes number of edges only when all edges have equal cost. Weighted
 nonnegative graphs require Dijkstra's algorithm; negative edges require other
 methods.
 
+#### Try it now [Core live] — estimate the grid cost (2 minutes)
+
+A grid has 1,000 rows and 1,000 columns and 50 simultaneous sources. Give the
+asymptotic cost of multi-source BFS and say whether 50 separate BFS runs would
+be cheaper.
+
+<details>
+<summary>Reveal solution</summary>
+
+One multi-source BFS is O(rows × columns) = O(10^6) time and space, because each
+cell enters the queue at most once. Fifty separate runs cost about fifty times as
+much and still need an extra pass to take the minimum. This is a complexity
+estimate with no output.
+
+</details>
+
 ---
 
 ### Hour 2 checkpoint
@@ -490,6 +780,32 @@ Trace the multi-source implementation by queue layer and verify the final
 distance matrix against direct shortest paths on a tiny grid. Explain why the
 maximum required-target distance is the completion time and why an unseen target
 must produce failure.
+
+#### Try it now [Extension] — verify the BFS against direct paths (8 minutes)
+
+Choose a 3-by-3 grid with two sources and two targets. Compute each cell's
+distance by hand from the nearest source, then compare it with the matrix your
+BFS produces.
+
+<details>
+<summary>Reveal solution</summary>
+
+For example, with sources at the top-left and bottom-right corners of an open
+3-by-3 grid, the hand-computed distances are:
+
+```text
+0 1 2
+1 2 1
+2 1 0
+```
+
+The center is 2 steps from either corner. A BFS matrix must equal this matrix
+cell by cell; any larger value indicates that a source was not seeded or a
+neighbor was skipped, and any smaller value indicates that a wall or bound was
+ignored. Add a wall and recompute by hand. This is a verification procedure; the
+matrix above is the expected program output.
+
+</details>
 
 ---
 
@@ -530,6 +846,28 @@ This comparison orders states first by the amount in jug A and then, when those
 amounts are equal, by jug B. `std::map` needs a stable strict ordering to use a
 `State` as a key. The explicit two-step comparison reuses Week 11's comparator
 contract without introducing tuple utilities in the middle of the solver.
+
+#### Try it now [Core live] — check the key ordering (3 minutes)
+
+Predict the three values printed for `State{1,5} < State{2,0}`,
+`State{1,3} < State{1,2}`, and `State{1,2} < State{1,2}`. Why must the last one
+be false for a `std::map` key?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output as three digits:
+
+```text
+100
+```
+
+The first comparison is true because `1 < 2` decides on `a`. The second compares
+`b` only because `a` is equal, and `3 < 2` is false. The third is false because
+a strict ordering never says that a value is less than itself; if it did,
+`std::map` could consider one key both before and after itself, breaking lookups.
+
+</details>
 
 Vertices do not need to be stored in advance. A successor function generates
 legal next states:
@@ -578,6 +916,32 @@ The full solver combines:
 This separation also applies to missionaries-and-cannibals, bridge-and-torch,
 maze routing, and game AI.
 
+#### Try it now [Core live] — enumerate the successors (5 minutes)
+
+For capacities `(3, 5)` and state `(0, 0)`, list the six transitions that
+`Successors` returns, in order. How many distinct states do they produce?
+
+<details>
+<summary>Reveal solution</summary>
+
+Output of each `(a, b) action` pair, in the order returned:
+
+```text
+(3,0) fill A
+(0,5) fill B
+(0,0) empty A
+(0,0) empty B
+(0,0) pour A into B
+(0,0) pour B into A
+```
+
+Only three distinct states result: `(3,0)`, `(0,5)`, and the unchanged `(0,0)`.
+Four actions return the starting state because emptying an empty jug or
+pouring from an empty jug does nothing. The visited map rejects the repeats, and
+the invariant `0 <= a <= 3`, `0 <= b <= 5` holds for every result.
+
+</details>
+
 ---
 
 ### Record actions, not only parents
@@ -605,6 +969,34 @@ Following parents backward and then reversing the collected `SolutionStep`
 objects can explain “fill the 5-liter jug” rather than printing only coordinate
 pairs. Explainable paths help both demos and successor debugging.
 
+#### Try it now [Core live] — reconstruct an action path (4 minutes)
+
+With capacities `(3, 5)`, BFS from `(0, 0)` to a state where either jug holds `4`
+records each state's parent and action. List the six-step explanation after
+reversing the parent chain. Why must the chain be reversed?
+
+<details>
+<summary>Reveal solution</summary>
+
+The BFS output (action then resulting state) is:
+
+```text
+start (0,0)
+fill B (0,5)
+pour B into A (3,2)
+empty A (0,2)
+pour B into A (2,0)
+fill B (2,5)
+pour B into A (3,4)
+```
+
+Walking parents starts at the goal and ends at the start state, so the collected
+steps are in reverse; reversing them yields the order a person performs. The
+action text is stored at first discovery with the parent, so each line explains a
+legal move from the previous state.
+
+</details>
+
 ---
 
 ### Water Jugs feasibility
@@ -618,6 +1010,23 @@ reachable only if it lies in `[0, max(cap_a, cap_b)]` and is divisible by
 `gcd(cap_a, cap_b)`. Use this as a fast rejection and a property check against
 exhaustive BFS on small capacities. BFS remains necessary when the output
 requires a shortest action sequence.
+
+#### Try it now [Core live] — use the divisibility test (3 minutes)
+
+For capacities `(4, 6)`, use `gcd` to decide whether a target of `5` and a target
+of `4` are reachable. How does this agree with BFS?
+
+<details>
+<summary>Reveal solution</summary>
+
+`std::gcd(4, 6)` is `2`. A target of `5` is not divisible by `2`, so it is
+unreachable and BFS would exhaust the reachable states and return no solution. A
+target of `4` is in `[0, 6]` and divisible by `2`, and it is reachable in one
+move by filling the 4-liter jug. The gcd test rejects impossible targets
+quickly; BFS is still needed to find the shortest explanation. The gcd itself
+prints `2`.
+
+</details>
 
 ---
 
@@ -666,6 +1075,28 @@ AI-generated search code often looks plausible while it:
 
 Use tiny hand-drawn state graphs and properties to audit generated code.
 
+#### Try it now [Core live] — audit generated search code (4 minutes)
+
+Generated code for the shortest path pops a vertex, then marks it visited, then
+pushes unmarked neighbors. It stores `parent[start] = -1`, rebuilds the path
+from `start` forward, and uses the same queue for weighted edges. Name the four
+defects and the failing hand-drawn test for the first one.
+
+<details>
+<summary>Reveal solution</summary>
+
+1. Marking at pop allows duplicates: on the example graph `E` is enqueued from
+   both `B` and `C` (mark at discovery instead).
+2. `parent[start] = -1` makes reconstruction need a special case and can look like
+   the unseen sentinel; set the start's parent to itself or use a separate flag.
+3. Rebuilding forward is wrong: parents point backward, so walk from `goal` and
+   reverse.
+4. A FIFO queue does not minimize weighted cost; use Dijkstra for weights.
+The first defect shows up as `E` appearing twice in the queue on the hand-drawn
+six-vertex graph. This is a code review; no program output.
+
+</details>
+
 ---
 
 ### 10. Test strategy
@@ -685,6 +1116,23 @@ Use tiny hand-drawn state graphs and properties to audit generated code.
 For BFS, verify not only that a path works but that no shorter path exists on
 small exhaustively enumerable cases.
 
+#### Try it now [Extension] — turn the checklist into cases (5 minutes)
+
+Write one concrete input and expected result for “start equals goal”, “goal
+unreachable”, and “graph with a cycle” on a graph of your choice.
+
+<details>
+<summary>Reveal solution</summary>
+
+- Start equals goal: the path is `[start]` with zero edges, not absent.
+- Goal unreachable: two disconnected vertices give `std::nullopt`.
+- Cycle: the triangle `0-1-2-0` from `0` to `2` returns the one-edge path
+  `[0, 2]`, and the traversal terminates because of the visited set.
+For each case, state the expected result before running the implementation. This
+is a test plan with no required terminal output.
+
+</details>
+
 ---
 
 ### Hour 3 integration studio
@@ -692,6 +1140,29 @@ small exhaustively enumerable cases.
 Implement Water Jugs with `State`, `Successors`, `goal`, BFS, parent/action
 records, and formatted output. Assert invariants for every successor. Compare
 with hand solutions and exhaustive small cases.
+
+#### Try it now [Extension] — assemble the solver (10 minutes)
+
+Assemble `State`, `Successors`, the goal test, BFS, the parent/action map, and a
+formatter. Use the capacities and goal from the action-path activity as the first
+test.
+
+<details>
+<summary>Reveal solution</summary>
+
+The boundaries are separate functions: `Successors(state, cap_a, cap_b)` returns
+transitions; `IsGoal(state, target)` tests either jug; and
+`Solve(cap_a, cap_b, target)` returns
+`std::optional<std::vector<SolutionStep>>` using a FIFO queue and a
+`std::map<State, ParentRecord>` that is updated at first discovery. A
+`PrintSolution` function formats each step. For `(3, 5)` and target `4`, the
+result has seven entries including `start` and ends in `(3,4)`; a test that
+asserts the invariant for every successor and that consecutive states are
+connected by a legal action covers the contract. Reject a negative capacity at
+the boundary; return no value for an unreachable target such as `(4, 6)` with
+target `5`. The solver prints nothing; only the formatter does.
+
+</details>
 
 ---
 
@@ -710,6 +1181,25 @@ define every relevant state/event pair; a target selector must state its tie
 rule. Thursday's deliverable combines automated logic tests with a repeatable
 manual integration plan.
 
+#### Try it now [Extension] — separate a rule from the window (6 minutes)
+
+Pick a cooldown or targeting rule from the project and define its model inputs
+and outputs without graphics types, then list three normal, boundary, and
+impossible test cases.
+
+<details>
+<summary>Reveal solution</summary>
+
+For example, a tower cooldown can be modeled as `Cooldown{remaining}` with
+`Update(seconds)` and `TryFire()` that returns whether firing is allowed. Normal:
+after `Update(1.0)` with remaining `0.5`, `TryFire()` is true. Boundary: remaining
+exactly `0` allows firing; `Update(0)` leaves the state unchanged. Impossible:
+negative seconds or a negative initial cooldown is rejected at the boundary. The
+graphics code only forwards frame time and displays the result. This is a model
+and test design; no terminal output is implied.
+
+</details>
+
 ---
 
 ## Check yourself
@@ -726,6 +1216,33 @@ manual integration plan.
    unseen target mean?
 8. List all successors of jug state `(0, 0)` for capacities `(3, 5)`.
 9. Change the search objective from fewest moves to least total pouring cost.
+
+<details>
+<summary>Reveal solutions</summary>
+
+1. A general graph may contain cycles, so a traversal can return to a vertex it
+   already processed; a tree has exactly one path to each node.
+2. Each vertex is marked once, but each visited vertex may test all V candidates
+   with the proximity predicate, giving O(V²) checks.
+3. Subtraction and multiplication happen in the operand type, so converting after
+   an overflowing operation is too late.
+4. By induction on distance: the queue holds layer `d` before layer `d+1`, and
+   each newly discovered vertex is one edge farther than its parent, so a vertex
+   is first found in its smallest layer.
+5. A vertex has a parent exactly when it has been discovered, so a parent entry
+   doubles as the visited flag.
+6. All sources start at distance zero, so a vertex's first discovery comes from
+   whichever source is nearest, not from the first one listed.
+7. The maximum is correct when targets are covered simultaneously; an unseen
+   target means completion is impossible and must be reported explicitly.
+8. `(3,0) fill A`, `(0,5) fill B`, and four actions that return `(0,0)`
+   (`empty A`, `empty B`, and both pours); three distinct states.
+9. Use a priority queue (Dijkstra) because ordinary BFS assumes every action has
+   the same cost.
+
+Items 1–9 are explanations and produce no terminal output.
+
+</details>
 
 ---
 
@@ -778,6 +1295,23 @@ do not claim O(V+E) unless neighbor generation actually enumerates only edges.
 Construct a weighted graph where BFS uses fewer edges but higher total cost.
 Changing the worklist alone is insufficient if visited/finalization logic still
 assumes BFS.
+
+#### Try it now [Extension] — find a counterexample for BFS (5 minutes)
+
+Construct a graph with a direct edge `A-C` of cost 10 and a two-edge route
+`A-B-C` with costs 1 and 1. What does BFS return, and what is the true cheapest
+path?
+
+<details>
+<summary>Reveal solution</summary>
+
+BFS returns the one-edge path `A-C` because it minimizes edge count, but its cost
+is 10. The cheapest path is `A-B-C` with cost 2. Dijkstra's priority queue
+finalizes a vertex only when no cheaper route can arrive, so it chooses `A-B-C`.
+Marking vertices at first discovery, which is correct for BFS, would also fix the
+cost too early here. This is a counterexample; no terminal output.
+
+</details>
 
 ---
 
