@@ -2,32 +2,33 @@
 
 [Starter code](week11_starter.cpp)
 
-## Exercise Overview
+## Hour 1 — Template requirements
 
-- instantiate one constrained-by-operations function template;
-- trace iterator validity across container mutations;
-- solve an equal-range counting query with standard algorithms.
+Implement `Maximum` for any type with a usable `<`. Write the requirement in a
+comment beside the template. In a scratch file, instantiate it with `int`,
+`std::string`, and a type that provides only `==`; classify the compile-time
+diagnostic and identify the first failed expression. Then generalize one
+`vector<int>` loop to an iterator pair and list the minimum iterator and
+element operations.
 
----
+## Hour 2 — Iterators and invalidation
 
-## Exercise 1 — Generic boundary counting
+Predict whether saved iterators, pointers, and references remain valid after
+`vector::push_back` with and without spare capacity, `vector::erase`, and
+`list::erase`. Verify the rules from documentation, never by dereferencing a
+handle you expect to be invalid. Rewrite one loop that erases while iterating
+so it uses the iterator returned by `erase`.
 
-### Task
+## Hour 3 — Algorithms, maps, and absence
 
-Implement `CountEqual` for a sorted iterator range using `std::lower_bound` and
-`std::upper_bound`. State the sorted-range precondition and complexity. Test an
-empty range, a missing key, and duplicates.
-
-## Exercise 2 — Invalidation audit
-
-Predict whether saved iterators/references remain valid after `vector::push_back`,
-`vector::erase`, and `list::erase`. Verify the rules from documentation, then
-rewrite one unsafe mutation loop.
-
-## Exercise 3 — Expected absence
-
-Return `std::optional<std::size_t>` from a lookup rather than using a magic
-index. Require the caller to handle both branches.
+1. Implement `CountEqual` for a sorted iterator range using `std::lower_bound`
+   and `std::upper_bound`. State the sorted-range precondition and complexity.
+   Test an empty range, a missing key, and duplicates.
+2. Return `std::optional<std::size_t>` from `FindIndex` rather than using a
+   magic index. Test index `0` and an absent key so both branches run.
+3. Implement `EraseNegative` with the erase-remove pattern.
+4. Implement `RankWords`: count with a `map`, copy into a `vector`, and sort by
+   descending count and then ascending spelling.
 
 ## Compile and verify
 
@@ -39,7 +40,17 @@ c++ -std=c++17 -Wall -Wextra -Wpedantic \
 /tmp/week11_starter
 ```
 
-After both TODOs are complete, the final line is
+Before the TODOs are complete, the program reports the first failed check. After
+every TODO is correct, the final line is
 `all Week 11 starter checks passed`. `CountEqual` requires a sorted range and at
-least forward iterators; the separate invalidation audit remains a written trace.
-Compare afterward with [`../examples.cpp`](../examples.cpp).
+least forward iterators; the invalidation audit remains a written trace. Compare
+afterward with [`../examples.cpp`](../examples.cpp), whose output is:
+
+```text
+max = 8 bee
+count = 3
+index = 4
+7 is absent
+kept 3: 3 4 9
+to:3 be:2 not:1 or:1 
+```
