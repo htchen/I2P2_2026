@@ -45,6 +45,36 @@ By the end of this lecture, you should be able to:
 | 2 | How do dispatch, destruction, and ownership interact? | Trace polymorphic calls and study one recursive Composite in depth |
 | 3 | When should a design use inheritance or composition? | Compare alternatives and refactor one final-project hierarchy |
 
+Each hour alternates explanation, dispatch and ownership traces, live coding,
+and short practice. Exercises labelled **Core live** belong to the planned
+classroom route. Exercises labelled **Extension** may move to the lab or
+independent study when the class needs more time.
+
+### Inline practice routine
+
+For each **Try it now** activity:
+
+1. predict the output, selected function, owner, or compiler decision before
+   running code;
+2. identify the base-class contract and the static and dynamic types involved;
+3. compile valid examples with
+   `c++ -std=c++17 -Wall -Wextra -Wpedantic`;
+4. compare the observation with the hidden solution; and
+5. explain which behavior is a general substitution or ownership principle and
+   which part is specific C++ syntax.
+
+Only the question is visible initially. Expand **Reveal solution** after making
+an attempt. Every solution identifies whether its text is terminal output, a
+compile-time diagnostic, a dispatch/ownership trace, or a design explanation
+with no output.
+
+- **Core live:** part of the planned in-class route.
+- **Extension:** additional practice for the lab or later review.
+
+The core-live activities total about 19 minutes in Hour 1, 19 minutes in Hour
+2, and 19 minutes in Hour 3. The remaining time is for explanation, live
+coding, questions, transitions, and a short break.
+
 ---
 
 ## Hour 1 — Abstract interfaces and substitutable overrides
@@ -55,6 +85,12 @@ By the end of this lecture, you should be able to:
 > → [A derived class must keep the base promise](#a-derived-class-must-keep-the-base-promise)
 > → [Non-virtual interface pattern](#non-virtual-interface-pattern)
 > → [studio](#hour-1-studio)
+
+Week 12 established that one object must own each resource and that a base
+pointer deletes correctly only when destruction is deliberate. Week 13 adds a
+second axis of variation: client code holds an owner or borrower of a *base*
+type, while the actual object may be any derived type. The ownership rules from
+Week 12 are therefore a prerequisite for every polymorphic container below.
 
 ### 1. Why introduce an abstraction?
 
@@ -86,6 +122,24 @@ implementation. This is useful only when the common promise is genuine; an
 interface created merely to avoid a few repeated lines can make a design harder
 to understand.
 
+#### Try it now [Core live] — add a type without editing the client (3 minutes)
+
+Using the type-switch code above, list the places that change when a `Triangle`
+is added. Then list the places that change if clients use `const Shape&` and
+`Triangle` derives from `Shape`.
+
+<details>
+<summary>Reveal solution</summary>
+
+With the type switch, every function that branches on `kind` (draw, area,
+translate, and any later operation) needs a new case, and a forgotten case
+silently misbehaves. With the interface, the new class implements the three
+pure virtual functions and the compiler rejects it if one is missing; clients
+that use `const Shape&` do not change at all. This is a change-impact
+comparison; there is no terminal output.
+
+</details>
+
 ---
 
 ### 2. Public inheritance means “can be used as”
@@ -112,6 +166,35 @@ class Shape {
 
 A pure virtual function (`= 0`) makes `Shape` abstract. It describes an
 interface; `Shape shape;` is ill-formed because no complete base behavior exists.
+
+#### Try it now [Core live] — substitute through a reference (4 minutes)
+
+Given `Circle circle{{0.0, 0.0}, 2.0};` and `Rectangle rect{{1.0, 1.0}, 3.0, 4.0};`
+and the function `void PrintArea(const Shape& shape)` from Hour 2, predict the
+two printed lines. Which line of this fragment would not compile?
+
+```cpp
+PrintArea(circle);
+PrintArea(rect);
+Shape bare;
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output (after removing the last line, which cannot compile):
+
+```text
+12.5664
+12
+```
+
+`pi * 2 * 2` is about `12.5664` with default stream precision; `3 * 4` is `12`.
+`Shape bare;` is rejected because `Shape` has pure virtual functions and is
+therefore an abstract class. Both objects are accepted by `PrintArea` because
+each is-a `Shape` and keeps its contract.
+
+</details>
 
 ---
 
@@ -205,6 +288,25 @@ class remains abstract or a call through the base interface cannot reach the
 intended function. Treat `override` as a compile-time safety check, not only as
 documentation.
 
+#### Try it now [Core live] — let the compiler find a near miss (4 minutes)
+
+Write `void Attack() override {}` in `Monster`, derived from the `Actor` shown
+above, and predict the diagnostic. Then name two other one-character mistakes
+that `override` catches in `Circle`.
+
+<details>
+<summary>Reveal solution</summary>
+
+This is a compile-time diagnostic, not terminal output:
+`'void Monster::Attack()' marked 'override', but does not override`. The base
+declares `Attack(int)`, so `Attack()` is a different overload. Two other
+mistakes it catches are omitting the trailing `const` on `area() const` (a
+different function signature), and changing a parameter type such as
+`Translate(Point)` to `Translate(double)`. Without `override`, `Monster` would
+remain abstract or the base call would reach the wrong function.
+
+</details>
+
 ---
 
 ### A derived class must keep the base promise
@@ -216,6 +318,31 @@ result but must not demand more from callers using the base contract.
 Create contract tests that run against a `Shape&` and reuse them for every
 derived type. This catches behavioral incompatibility that `override` syntax
 alone cannot detect.
+
+#### Try it now [Core live] — write one reusable contract check (4 minutes)
+
+For `Rectangle r{{0.0, 0.0}, 2.0, 2.0}` used through `Shape& shape = r;`, write
+the assertions for “after `Translate({1, 1})` the center moves by `{1, 1}`” and
+predict the center. Why would a `Circle::Translate` that throws for a negative
+offset violate substitution?
+
+<details>
+<summary>Reveal solution</summary>
+
+The center starts at `{1, 1}` and ends at `{2, 2}`:
+
+```text
+2 2
+```
+
+A reusable check calls only `shape.center()` and `shape.Translate()`, so the
+same function can be run on every derived type. The base contract accepts every
+finite offset, so a `Circle` that rejects a negative offset demands more from
+callers than the base does. Code written against `Shape&` could then fail for a
+circle even though it was valid for a rectangle. This is a contract check; the
+printed digits come from the check's own `cout` statement.
+
+</details>
 
 ---
 
@@ -264,6 +391,30 @@ This pattern separates two questions: the base class controls **when** the
 steps run, while the derived class supplies **what** happens in the designated
 step.
 
+#### Try it now [Core live] — follow the fixed sequence (4 minutes)
+
+For a `Tower` that overrides only `DoUpdate(double)` to print `tower <seconds>`,
+and a base `Update` that prints `before ` and `after`, predict the output of
+`Update(0.5)` and the result of `Update(-1)`. Why can no caller skip
+`BeforeUpdate`?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output of `Update(0.5)`:
+
+```text
+before tower 0.5 after
+```
+
+`Update(-1)` throws `std::invalid_argument` with `negative time` before any
+step runs. Callers can reach only the public nonvirtual `Update`; `DoUpdate` is
+private, so neither a client nor a derived class can invoke it directly and
+bypass the sequence. The derived class still overrides the private function, so
+dynamic dispatch selects `Tower::DoUpdate`.
+
+</details>
+
 ---
 
 ### Hour 1 studio
@@ -273,6 +424,36 @@ and `Rectangle` through `Shape&`. Then create a deliberately incorrect override
 by omitting `const` or changing a parameter type, observe the compiler error, and
 repair it. Do not add `CompositeShape` yet: Hour 2 introduces polymorphic
 ownership before constructing a branch that owns child shapes.
+
+#### Try it now [Extension] — write the reusable contract suite (8 minutes)
+
+Write `void CheckShape(Shape& shape)` that verifies translation changes the
+center by the offset, repeated translation composes, and `area()` is unchanged
+by translation. Call it for `Circle` and `Rectangle`.
+
+<details>
+<summary>Reveal solution</summary>
+
+```cpp
+bool CheckShape(Shape& shape) {
+  const Point before = shape.center();
+  const double area = shape.area();
+  shape.Translate({3.0, -1.0});
+  shape.Translate({1.0, 1.0});
+  const Point after = shape.center();
+  return after.x == before.x + 4.0 && after.y == before.y &&
+         shape.area() == area;
+}
+```
+
+The exact `==` on doubles is justified here only because these small integral
+values are exactly representable; use a tolerance for general geometry. The
+function knows only `Shape`, so a new derived class is tested without edits. It
+returns `true` for both supplied shapes and `false` for a derived class that
+changes its area when translated. This is a test design; the check itself
+prints nothing.
+
+</details>
 
 ---
 
@@ -312,6 +493,38 @@ void Wrong(Shape value); /* abstract Shape makes this impossible here */
 For a nonabstract base, copying a derived value into a base object discards the
 derived part. Polymorphic APIs use references or pointers.
 
+#### Try it now [Core live] — see slicing (4 minutes)
+
+For `struct Base { virtual const char* Name() const { return "Base"; } virtual ~Base() = default; };`
+and `struct Derived : Base { const char* Name() const override { return "Derived"; } };`
+predict the output:
+
+```cpp
+void ByValue(Base b) { std::cout << b.Name() << ' '; }
+void ByRef(const Base& b) { std::cout << b.Name() << ' '; }
+
+Derived d;
+ByValue(d);
+ByRef(d);
+std::cout << '\n';
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output:
+
+```text
+Base Derived 
+```
+
+`ByValue` copies only the `Base` subobject into a new `Base` object, so the
+dynamic type is `Base` and the derived part is discarded. `ByRef` binds to the
+original `Derived` object and dispatches to `Derived::Name`. Take a reference or
+pointer whenever the dynamic type matters.
+
+</details>
+
 ---
 
 ### 5. Polymorphic ownership
@@ -336,6 +549,30 @@ void PrintExampleAreas() {
 may vary. Destroying through the base pointer calls the correct derived
 destructor only because `Shape::~Shape` is virtual.
 
+#### Try it now [Core live] — own mixed shapes (4 minutes)
+
+Predict the output of the loop in `PrintExampleAreas`. Who owns each shape,
+what is `shape` inside the loop, and what happens to the objects when
+`shapes` goes out of scope?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output (one area per line):
+
+```text
+12.5664
+12
+```
+
+The vector owns both objects through `unique_ptr<Shape>`. In the range loop,
+`shape` is a `const unique_ptr<Shape>&`: it borrows the owner without copying it
+(a copy would not compile), and `shape->area()` dispatches dynamically. At scope
+exit the vector destroys each `unique_ptr`, which deletes through `Shape*` and
+runs the derived destructor because the base destructor is virtual.
+
+</details>
+
 ---
 
 ### What virtual dispatch stores conceptually
@@ -349,6 +586,22 @@ Virtual dispatch usually adds one indirection and may limit inlining. That cost
 is often negligible next to game rendering or allocation, but measure when it
 matters instead of eliminating abstraction speculatively.
 
+#### Try it now [Extension] — explain a call without relying on layout (3 minutes)
+
+State what must be true for `shape.area()` through a `const Shape&` to choose
+`Circle::area`, and what you may not conclude about the hidden pointer.
+
+<details>
+<summary>Reveal solution</summary>
+
+The object must be a `Circle` (or derived from it) and `area` must be virtual in
+the base; the call is then resolved from the object's dynamic type at run time.
+The usual table-and-hidden-pointer picture is a reasoning model. The standard
+does not specify its layout, so no portable program may read, copy, or compute
+with that pointer. This is a conceptual explanation with no output.
+
+</details>
+
 ---
 
 ### Destruction trace
@@ -361,6 +614,30 @@ fail to do without executing that undefined behavior.
 Rule: if a class has any virtual function and objects may be deleted through a
 base pointer, give it a public virtual destructor (or deliberately prevent such
 deletion with a protected nonvirtual destructor in advanced designs).
+
+#### Try it now [Core live] — order the destructors (5 minutes)
+
+For `struct B2 { virtual ~B2() { std::cout << "~B2 "; } };` and
+`struct D2 : B2 { ~D2() override { std::cout << "~D2 "; } };`, predict the
+output when `std::unique_ptr<B2> p = std::make_unique<D2>();` goes out of scope.
+What would be wrong if `~B2` were not virtual?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output:
+
+```text
+~D2 ~B2 
+```
+
+The virtual call runs the most derived destructor first, then the base
+destructor. If `~B2` were nonvirtual, `delete` through a `B2*` that points to a
+`D2` would be undefined behavior: `D2`'s destructor might not run and its
+resources could leak. Do not run that variant; the standard gives no output to
+predict.
+
+</details>
 
 ---
 
@@ -376,6 +653,22 @@ extension point.
 
 Public inheritance normally preserves the public interface. Private inheritance
 is closer to an implementation technique; composition is usually clearer.
+
+#### Try it now [Extension] — choose the access level (3 minutes)
+
+A base class `Enemy` has `protected: int health_;`. Describe one way a derived
+`Boss` can bypass an invariant, and propose a narrower design.
+
+<details>
+<summary>Reveal solution</summary>
+
+A derived class can assign any value to `health_` (for example a negative
+number), bypassing a check the base intended to enforce, and every derived class
+now depends on the field. Keep `health_` private and offer a protected or public
+operation such as `TakeDamage(int)` that clamps and maintains the invariant.
+This is an interface design discussion; no output.
+
+</details>
 
 ---
 
@@ -406,6 +699,31 @@ contract. Every concrete override must handle its valid state or report failure
 consistently; falling out of a non-void override or silently accepting an unknown
 operation is not a valid default. Store operation choices with `enum class`
 rather than loosely interpreted characters when the set is closed.
+
+#### Try it now [Core live] — trace a recursive evaluation (6 minutes)
+
+With `Rule` having `virtual double Evaluate(double x) const = 0;`, build
+`Add(Literal(2), Mul(Input(), Literal(3)))` and evaluate it with `x = 4`. Each
+leaf prints its name when evaluated (`lit 2`, `in`, `lit 3`). Predict the
+printed order and the result, and say which node owns which child.
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output (evaluation is left child first):
+
+```text
+lit 2 in lit 3 14
+```
+
+The result is `2 + 4 * 3 = 14`. `Add` owns two children through
+`unique_ptr<Rule>`: the literal and the `Mul`, which in turn owns `Input` and
+`Literal(3)`. Evaluation only borrows the children, so it is `const`. Destroying
+the root through its owner releases each node once, with a virtual destructor
+in `Rule` making each deletion correct. The output shows the call order of
+dynamic dispatch, not an optimized evaluation order.
+
+</details>
 
 ---
 
@@ -448,6 +766,29 @@ justify inheritance. Ask:
 Inheritance solely to reuse a few lines often creates tighter coupling than a
 composed helper.
 
+#### Try it now [Core live] — classify is-a and has-a (4 minutes)
+
+Classify each statement as better modeled by public inheritance, composition,
+or neither, with one reason:
+
+1. A `Tower` can be updated and drawn wherever a `GameObject` is expected.
+2. A `Monster` has a movement policy.
+3. A `Stack` reuses a `vector` for storage but must not expose `insert`.
+4. A `Square` derived from `Rectangle` where `SetWidth` also changes height.
+
+<details>
+<summary>Reveal solution</summary>
+
+1. Public inheritance: substitutable through the `GameObject` contract.
+2. Composition (a strategy member): movement varies independently of type.
+3. Composition: private storage hides operations that would break the stack
+   contract; public inheritance would expose them.
+4. Neither as written: it violates the `Rectangle` postcondition that setting
+   the width does not change the height, so it is not substitutable.
+This is a design classification with no terminal output.
+
+</details>
+
 ---
 
 ### Strategy through composition
@@ -481,6 +822,30 @@ Monster type and movement policy now vary independently. The monster uniquely
 owns its strategy; a shared immutable strategy could instead be borrowed or
 shared under an explicit lifetime design.
 
+#### Try it now [Core live] — swap a strategy without changing the owner (5 minutes)
+
+Add a public `Point Step(Point current, double seconds)` to `MovingMonster` that
+forwards to `movement_->Next`. For `Linear` (moves `x` by `2 * seconds`) and
+`Hold` (returns the current point), predict the results of stepping each monster
+from `{1, 1}` by `0.5`, and the effect of `MovingMonster bad{nullptr}`.
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output of the two points (`x y` each):
+
+```text
+2 1 1 1
+```
+
+`Linear` moves to `{2, 1}`; `Hold` stays at `{1, 1}`. `MovingMonster bad{nullptr}`
+throws `std::invalid_argument` with `movement is required`, so no monster with
+an empty strategy exists and `Step` never has to check for null. The monster
+uniquely owns the strategy; its destructor releases it through the virtual
+`~Movement`.
+
+</details>
+
 ---
 
 ### 8. Final-project reading strategy
@@ -494,6 +859,27 @@ For an existing game hierarchy:
 5. Check whether destruction is virtual.
 6. Identify where a composition or strategy would reduce subclass duplication.
 
+#### Try it now [Core live] — read a hierarchy as a contract (4 minutes)
+
+You find `virtual void Update()` in `GameObject`, a `new Monster` stored in a
+`std::vector<GameObject*>` that is never deleted, and `~GameObject()` that is not
+virtual. List three questions from the reading strategy that expose these
+problems, and the repair for each.
+
+<details>
+<summary>Reveal solution</summary>
+
+- *Who owns each object?* The raw pointers leak: store
+  `std::vector<std::unique_ptr<GameObject>>` (or by value when the type is
+  closed).
+- *Is destruction virtual?* A nonvirtual base destructor makes deletion through
+  `GameObject*` undefined: declare `virtual ~GameObject() = default;`.
+- *Where is dispatch traced?* Follow one `Update` call from the loop to the
+  override to confirm the base reference or pointer reaches the derived
+  behavior. This is a design review; no terminal output.
+
+</details>
+
 ---
 
 ### Hour 3 architecture review
@@ -502,6 +888,28 @@ Choose one repeated type-switch or `dynamic_cast` chain in the project template.
 Propose two alternatives: add a virtual operation or introduce a composed
 strategy. Evaluate the required substitution, ownership, testability, number of
 affected files, and migration risk before choosing.
+
+#### Try it now [Core live] — compare two repairs (6 minutes)
+
+A project function contains
+`if (auto* tower = dynamic_cast<Tower*>(p)) { ... } else if (auto* trap = dynamic_cast<Trap*>(p)) { ... }`
+to compute an attack. Propose both repairs and decide which one you would choose
+for a project with five object types and a new attack rule each week.
+
+<details>
+<summary>Reveal solution</summary>
+
+Repair A adds `virtual void Attack(Context&)` to the base so each class
+implements its own behavior; the chain disappears and a new type is local, but
+adding a new operation touches every class. Repair B introduces an
+`AttackPolicy` strategy owned by each object, so an attack can vary without a new
+subclass. For many types and new rules every week, a virtual operation or a
+policy member is preferable to a growing `dynamic_cast` chain; choose by the
+axis that changes. Evaluate substitution (every type can attack?), ownership of
+the policy, testability, files changed, and migration risk. This is a design
+decision with no output.
+
+</details>
 
 ---
 
@@ -519,6 +927,25 @@ LLM may compare designs or review affected files, but the student must reject
 suggestions that invent interfaces or bypass the template's actual control
 flow.
 
+#### Try it now [Extension] — sketch the slice (6 minutes)
+
+Pick one new tower behavior and list, in order, the construction site, owner,
+registration, update, interaction, draw, removal, destruction, affected files,
+and one deterministic test.
+
+<details>
+<summary>Reveal solution</summary>
+
+A complete sketch names concrete project locations: construction in the scene's
+factory function, ownership by the scene container, registration with the update
+list, a dispatch through the existing virtual `Update`, interaction through a
+borrowed target, draw through the existing draw interface, removal by the
+erase-return or mark-then-sweep policy, and destruction at the owner's erase.
+The test constructs the object without opening a window and checks one update.
+This is a design plan with no terminal output.
+
+</details>
+
 ---
 
 ## Check yourself
@@ -532,6 +959,28 @@ flow.
 6. (Optional) What should a polymorphic factory return, and what does that
    return type say about lifetime?
 7. (Optional) When would `variant` be preferable to a virtual hierarchy?
+
+<details>
+<summary>Reveal solutions</summary>
+
+1. It makes the compiler verify that a virtual function is really overridden,
+   catching changed parameters, missing `const`, or spelling errors.
+2. Passing a `Derived` to a function taking `Base` by value copies only the
+   `Base` subobject, so the derived data and behavior are lost.
+3. Deleting a derived object through a base pointer is undefined unless the base
+   destructor is virtual; `unique_ptr<Base>` deletes through `Base*`.
+4. Give `Monster` a member `std::unique_ptr<Movement> movement_` and delegate to
+   it; swap the strategy without a new monster class.
+5. Unique children need cloning to retain an unchanged subtree; an immutable
+   shared design can reuse it, but needs cycle and immutability rules.
+6. Usually `std::unique_ptr<Base>`: the caller receives ownership of one object
+   whose dynamic type is hidden.
+7. When the set of alternatives is small and closed and adding operations is the
+   common change.
+
+Items 1–7 are design explanations and produce no terminal output.
+
+</details>
 
 ---
 
@@ -584,6 +1033,30 @@ A virtual hierarchy makes adding a derived type comparatively local. A variant
 makes adding an operation comparatively local and makes each visitor handle all
 known alternatives. Neither is universally superior; the design depends on
 which axis changes.
+
+#### Try it now [Extension] — compare two dispatch tools (5 minutes)
+
+Given `Shape* sp` that points to a `Circle`, predict the two digits printed by
+`dynamic_cast` tests for `Circle*` and `Rectangle*`, and the area printed for
+`ShapeValue{Rectangle{{0, 0}, 2, 3}}` through `std::visit`. Which design makes
+adding a `perimeter` operation local?
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output:
+
+```text
+10
+6
+```
+
+`dynamic_cast<Circle*>` succeeds (prints `1`) and `dynamic_cast<Rectangle*>`
+returns null (prints `0`). The visit prints `2 * 3 = 6`. A closed `variant` makes
+a new operation such as `perimeter` local to one visitor; the virtual hierarchy
+makes a new concrete type local. Neither is universally better.
+
+</details>
 
 As a separate extension, a class may implement multiple small pure interfaces
 when it truly satisfies independent contracts, for example `Updatable` and
