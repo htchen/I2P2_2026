@@ -12,8 +12,9 @@
 - **Core:** instantiate one function template, use a `vector` iterator range,
   trace invalidation, and compose `lower_bound`/`upper_bound` with an explicit
   sorted-range precondition.
-- **Practice:** complete the [Week 11 exercise](lecture_exercises/week11_ex.md)
-  before comparing with [the complete example](examples.cpp).
+- **Practice:** work through the inline **Try it now** activities, then complete
+  the [Week 11 exercise](lecture_exercises/week11_ex.md) before comparing with
+  [the complete example](examples.cpp).
 - **Reference material:** the full container survey is a selection guide. Do not
   try to memorize every member function; learn which operation and invalidation
   guarantee a problem requires.
@@ -62,6 +63,10 @@ For each **Try it now** activity:
 4. compare the observation with the hidden solution; and
 5. explain which behavior is a general library contract and which part is
    specific C++ syntax.
+
+Fragments assume the standard headers that the nearby code shows (for example
+`<algorithm>`, `<numeric>`, `<map>`, and `<optional>`) and use `std::` names
+explicitly.
 
 Only the question is visible initially. Expand **Reveal solution** after making
 an attempt. Every solution identifies whether its text is terminal output, a
@@ -241,8 +246,8 @@ This is a compile-time diagnostic, not terminal output. A typical message is
 `no match for 'operator<' (operand types are 'const EqOnly' and 'const EqOnly')`,
 located at `left < right` inside `Maximum`. Having `==` does not provide `<`.
 Add an ordering operator to the type, for example
-`bool operator<(const EqOnly& o) const { return v < o.v; }`, or call an
-algorithm that accepts a comparator. Read from the first line naming your
+`bool operator<(const EqOnly& o) const { return v < o.v; }`, or redesign the
+template to accept a comparator argument, as `std::sort` does. Read from the first line naming your
 type; the final lines of a long instantiation chain are usually less useful.
 
 </details>
