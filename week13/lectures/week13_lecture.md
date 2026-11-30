@@ -71,6 +71,14 @@ with no output.
 - **Core live:** part of the planned in-class route.
 - **Extension:** additional practice for the lab or later review.
 
+Code blocks within the lecture build on the preceding class definitions, so a
+single block may omit headers or `main`. The complete, compilable assembly of
+every fragment is [`examples.cpp`](examples.cpp), organized in eight sections
+that match the lecture; each section prints the output the solutions quote.
+The two blocks that demonstrate a compiler diagnostic or a call sequence
+(`override` and the non-virtual interface) are complete programs here so you can
+copy and compile them directly.
+
 The core-live activities total about 19 minutes in Hour 1, 19 minutes in Hour
 2, and 19 minutes in Hour 3. The remaining time is for explanation, live
 coding, questions, transitions, and a short break.
@@ -280,7 +288,17 @@ class Monster : public Actor {
   void Attack() {
   } /* a different overload; does not override Attack(int) */
 };
+
+int main() {
+  Monster monster; /* error: Monster is still abstract */
+}
 ```
+
+This complete program does not compile, which is the point: `Monster` never
+supplied `Attack(int)`, so it remains abstract and cannot be instantiated. A
+typical diagnostic is `cannot declare variable 'monster' to be of abstract type
+'Monster'`. Writing `void Attack() override` would move the error to the
+definition and name the real mistake.
 
 Writing `void Attack() override` makes the compiler reject the mismatch at the
 definition. Without `override`, the error may be discovered much later when the
@@ -354,6 +372,9 @@ printed digits come from the check's own `cout` statement.
 > workflow.
 
 ```cpp
+#include <iostream>
+#include <stdexcept>
+
 class GameObject {
  public:
   void Update(double seconds) {
@@ -366,11 +387,31 @@ class GameObject {
 
  private:
   virtual void DoUpdate(double seconds) = 0;
-  void BeforeUpdate() { /* common setup */
+  void BeforeUpdate() {
+    std::cout << "before ";
   }
-  void AfterUpdate() { /* common cleanup */
+  void AfterUpdate() {
+    std::cout << "after\n";
   }
 };
+
+class Tower final : public GameObject {
+ private:
+  void DoUpdate(double seconds) override {
+    std::cout << "tower " << seconds << ' ';
+  }
+};
+
+int main() {
+  Tower tower;
+  tower.Update(0.5);
+}
+```
+
+Terminal output:
+
+```text
+before tower 0.5 after
 ```
 
 The public nonvirtual function enforces common checks and sequencing; derived

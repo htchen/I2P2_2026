@@ -54,6 +54,64 @@ class Sum final : public Function {
   std::unique_ptr<Function> right_;
 };
 
+// Hour 3 extension. Product owns two children, like Sum.
+class Product final : public Function {
+ public:
+  Product(std::unique_ptr<Function> left, std::unique_ptr<Function> right)
+      : left_{std::move(left)}, right_{std::move(right)} {
+    if (left_ == nullptr || right_ == nullptr) {
+      throw std::invalid_argument{"a Product requires two operands"};
+    }
+  }
+
+  double Eval(double x) const override {
+    // TODO: evaluate both owned children and multiply their results.
+    (void)x;
+    return 0.0;
+  }
+
+ private:
+  std::unique_ptr<Function> left_;
+  std::unique_ptr<Function> right_;
+};
+
+// Hour 3 extension. Negate is a unary branch that owns one child.
+class Negate final : public Function {
+ public:
+  explicit Negate(std::unique_ptr<Function> operand)
+      : operand_{std::move(operand)} {
+    if (operand_ == nullptr) {
+      throw std::invalid_argument{"a Negate requires an operand"};
+    }
+  }
+
+  double Eval(double x) const override {
+    // TODO: return the negated value of the owned operand.
+    (void)x;
+    return 0.0;
+  }
+
+ private:
+  std::unique_ptr<Function> operand_;
+};
+
+// Hour 2 observation. Each destroyed Tracked adds one to the counter, so the
+// test below can prove that deleting through Function* reaches this destructor.
+class Tracked final : public Function {
+ public:
+  explicit Tracked(int* destroyed) : destroyed_{destroyed} {
+  }
+  ~Tracked() override {
+    ++*destroyed_;
+  }
+  double Eval(double x) const override {
+    return x;
+  }
+
+ private:
+  int* destroyed_;
+};
+
 using FunctionList = std::vector<std::unique_ptr<Function>>;
 
 FunctionList MakeSampleFunctions() {
@@ -89,6 +147,35 @@ int main() {
   const Sum expression{std::make_unique<Constant>(4.0),
                        std::make_unique<Variable>()};
   if (!Check(expression.Eval(3.0) == 7.0, "composite evaluation")) {
+    return 1;
+  }
+
+  const Product product{
+      std::make_unique<Sum>(std::make_unique<Variable>(),
+                            std::make_unique<Constant>(4.0)),
+      std::make_unique<Negate>(std::make_unique<Variable>())};
+  if (!Check(product.Eval(3.0) == -21.0, "nested Product and Negate")) {
+    return 1;
+  }
+
+  bool rejected = false;
+  try {
+    const Sum invalid{nullptr, std::make_unique<Variable>()};
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  if (!Check(rejected, "Sum rejects a missing operand")) {
+    return 1;
+  }
+
+  int destroyed = 0;
+  {
+    FunctionList owned;
+    owned.push_back(std::make_unique<Tracked>(&destroyed));
+    owned.push_back(std::make_unique<Tracked>(&destroyed));
+  }
+  if (!Check(destroyed == 2,
+             "base-pointer deletion runs derived destructors")) {
     return 1;
   }
 
