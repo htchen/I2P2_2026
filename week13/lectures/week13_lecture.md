@@ -71,13 +71,14 @@ with no output.
 - **Core live:** part of the planned in-class route.
 - **Extension:** additional practice for the lab or later review.
 
-Code blocks within the lecture build on the preceding class definitions, so a
-single block may omit headers or `main`. The complete, compilable assembly of
-every fragment is [`examples.cpp`](examples.cpp), organized in eight sections
-that match the lecture; each section prints the output the solutions quote.
-The two blocks that demonstrate a compiler diagnostic or a call sequence
-(`override` and the non-virtual interface) are complete programs here so you can
-copy and compile them directly.
+Every C++ block in this note is a complete program with its own headers and
+`main`, so you can copy any one into a file and compile it. The class
+definitions are therefore repeated; read the repetition as the price of a block
+you can run. Two blocks deliberately do not compile (the `override` near miss
+and passing an abstract `Shape` by value), and their text quotes the
+diagnostic. The same material, assembled once, is
+[`examples.cpp`](examples.cpp) in eight sections that print the output the
+solutions quote.
 
 The core-live activities total about 19 minutes in Hour 1, 19 minutes in Hour
 2, and 19 minutes in Hour 3. The remaining time is for explanation, live
@@ -106,11 +107,45 @@ Suppose a drawing program stores circles and rectangles separately. Every new
 operation repeats the type decision:
 
 ```cpp
-if (kind == CircleKind) {
-  DrawCircle(circle);
-} else if (kind == RectangleKind) {
-  DrawRectangle(rectangle);
+#include <iostream>
+
+enum Kind { CircleKind, RectangleKind };
+
+struct CircleData {
+  double radius;
+};
+
+struct RectangleData {
+  double width;
+  double height;
+};
+
+void DrawCircle(const CircleData& circle) {
+  std::cout << "circle " << circle.radius << '\n';
 }
+
+void DrawRectangle(const RectangleData& rectangle) {
+  std::cout << "rectangle " << rectangle.width << 'x' << rectangle.height
+            << '\n';
+}
+
+int main() {
+  Kind kind = CircleKind;
+  CircleData circle{2.0};
+  RectangleData rectangle{3.0, 4.0};
+
+  if (kind == CircleKind) {
+    DrawCircle(circle);
+  } else if (kind == RectangleKind) {
+    DrawRectangle(rectangle);
+  }
+}
+```
+
+Terminal output:
+
+```text
+circle 2
 ```
 
 The same branch appears again for `area`, `Translate`, and later for every new
@@ -158,6 +193,8 @@ interface is expected without violating its contract. This property is called
 actual object is a `Circle` or `Rectangle`.
 
 ```cpp
+#include <iostream>
+
 struct Point {
   double x;
   double y;
@@ -170,7 +207,34 @@ class Shape {
   virtual double area() const = 0;
   virtual ~Shape() = default;
 };
+
+class UnitSquare final : public Shape {
+ public:
+  Point center() const override {
+    return {0.5, 0.5};
+  }
+  void Translate(Point) override {
+  }
+  double area() const override {
+    return 1.0;
+  }
+};
+
+int main() {
+  UnitSquare square;
+  const Shape& shape = square; /* a concrete object through the interface */
+  std::cout << shape.area() << '\n';
+  /* Shape bare;  // error: Shape is abstract */
+}
 ```
+
+Terminal output:
+
+```text
+1
+```
+
+Removing the comment around `Shape bare;` makes the program fail to compile.
 
 A pure virtual function (`= 0`) makes `Shape` abstract. It describes an
 interface; `Shape shape;` is ill-formed because no complete base behavior exists.
@@ -182,35 +246,22 @@ and the function `void PrintArea(const Shape& shape)` from Hour 2, predict the
 two printed lines. Which line of this fragment would not compile?
 
 ```cpp
-PrintArea(circle);
-PrintArea(rect);
-Shape bare;
-```
-
-<details>
-<summary>Reveal solution</summary>
-
-Terminal output (after removing the last line, which cannot compile):
-
-```text
-12.5664
-12
-```
-
-`pi * 2 * 2` is about `12.5664` with default stream precision; `3 * 4` is `12`.
-`Shape bare;` is rejected because `Shape` has pure virtual functions and is
-therefore an abstract class. Both objects are accepted by `PrintArea` because
-each is-a `Shape` and keeps its contract.
-
-</details>
-
----
-
-### 3. Override the contract
-
-```cpp
 #include <cmath>
+#include <iostream>
 #include <stdexcept>
+
+struct Point {
+  double x;
+  double y;
+};
+
+class Shape {
+ public:
+  virtual Point center() const = 0;
+  virtual void Translate(Point offset) = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
 
 class Circle final : public Shape {
  public:
@@ -268,6 +319,133 @@ class Rectangle final : public Shape {
   double width_;
   double height_;
 };
+void PrintArea(const Shape& shape) {
+  std::cout << shape.area() << '\n';
+}
+
+int main() {
+  Circle circle{{0.0, 0.0}, 2.0};
+  Rectangle rect{{1.0, 1.0}, 3.0, 4.0};
+
+  PrintArea(circle);
+  PrintArea(rect);
+  /* Shape bare;  // error: abstract class */
+}
+```
+
+<details>
+<summary>Reveal solution</summary>
+
+Terminal output (after removing the last line, which cannot compile):
+
+```text
+12.5664
+12
+```
+
+`pi * 2 * 2` is about `12.5664` with default stream precision; `3 * 4` is `12`.
+`Shape bare;` is rejected because `Shape` has pure virtual functions and is
+therefore an abstract class. Both objects are accepted by `PrintArea` because
+each is-a `Shape` and keeps its contract.
+
+</details>
+
+---
+
+### 3. Override the contract
+
+```cpp
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+
+struct Point {
+  double x;
+  double y;
+};
+
+class Shape {
+ public:
+  virtual Point center() const = 0;
+  virtual void Translate(Point offset) = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+
+class Circle final : public Shape {
+ public:
+  Circle(Point center, double radius) : center_{center}, radius_{radius} {
+    if (!std::isfinite(radius) || radius < 0.0) {
+      throw std::invalid_argument{"radius must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return center_;
+  }
+
+  void Translate(Point offset) override {
+    center_.x += offset.x;
+    center_.y += offset.y;
+  }
+
+  double area() const override {
+    constexpr double pi = 3.141592653589793;
+    return pi * radius_ * radius_;
+  }
+
+ private:
+  Point center_;
+  double radius_;
+};
+
+class Rectangle final : public Shape {
+ public:
+  Rectangle(Point corner, double width, double height)
+      : corner_{corner}, width_{width}, height_{height} {
+    if (!std::isfinite(width) || !std::isfinite(height) || width < 0.0 ||
+        height < 0.0) {
+      throw std::invalid_argument{
+          "rectangle dimensions must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return {corner_.x + width_ / 2.0, corner_.y + height_ / 2.0};
+  }
+
+  void Translate(Point offset) override {
+    corner_.x += offset.x;
+    corner_.y += offset.y;
+  }
+
+  double area() const override {
+    return width_ * height_;
+  }
+
+ private:
+  Point corner_;
+  double width_;
+  double height_;
+};
+
+int main() {
+  Circle circle{{0.0, 0.0}, 2.0};
+  Rectangle rectangle{{1.0, 1.0}, 3.0, 4.0};
+  std::cout << circle.area() << ' ' << rectangle.area() << '\n';
+  try {
+    Circle invalid{{0.0, 0.0}, -1.0};
+  } catch (const std::invalid_argument& error) {
+    std::cout << error.what() << '\n';
+  }
+}
+```
+
+Terminal output:
+
+```text
+12.5664 12
+radius must be finite and nonnegative
 ```
 
 `override` asks the compiler to verify that a base virtual function is actually
@@ -347,7 +525,95 @@ offset violate substitution?
 <details>
 <summary>Reveal solution</summary>
 
-The center starts at `{1, 1}` and ends at `{2, 2}`:
+The center starts at `{1, 1}` and ends at `{2, 2}`. A complete check:
+
+```cpp
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+
+struct Point {
+  double x;
+  double y;
+};
+
+class Shape {
+ public:
+  virtual Point center() const = 0;
+  virtual void Translate(Point offset) = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+
+class Circle final : public Shape {
+ public:
+  Circle(Point center, double radius) : center_{center}, radius_{radius} {
+    if (!std::isfinite(radius) || radius < 0.0) {
+      throw std::invalid_argument{"radius must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return center_;
+  }
+
+  void Translate(Point offset) override {
+    center_.x += offset.x;
+    center_.y += offset.y;
+  }
+
+  double area() const override {
+    constexpr double pi = 3.141592653589793;
+    return pi * radius_ * radius_;
+  }
+
+ private:
+  Point center_;
+  double radius_;
+};
+
+class Rectangle final : public Shape {
+ public:
+  Rectangle(Point corner, double width, double height)
+      : corner_{corner}, width_{width}, height_{height} {
+    if (!std::isfinite(width) || !std::isfinite(height) || width < 0.0 ||
+        height < 0.0) {
+      throw std::invalid_argument{
+          "rectangle dimensions must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return {corner_.x + width_ / 2.0, corner_.y + height_ / 2.0};
+  }
+
+  void Translate(Point offset) override {
+    corner_.x += offset.x;
+    corner_.y += offset.y;
+  }
+
+  double area() const override {
+    return width_ * height_;
+  }
+
+ private:
+  Point corner_;
+  double width_;
+  double height_;
+};
+void PrintArea(const Shape& shape) {
+  std::cout << shape.area() << '\n';
+}
+
+int main() {
+  Rectangle r{{0.0, 0.0}, 2.0, 2.0};
+  Shape& shape = r;
+  shape.Translate({1.0, 1.0});
+  std::cout << shape.center().x << ' ' << shape.center().y << '\n';
+}
+```
+
+Terminal output:
 
 ```text
 2 2
@@ -476,6 +742,79 @@ by translation. Call it for `Circle` and `Rectangle`.
 <summary>Reveal solution</summary>
 
 ```cpp
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+
+struct Point {
+  double x;
+  double y;
+};
+
+class Shape {
+ public:
+  virtual Point center() const = 0;
+  virtual void Translate(Point offset) = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+
+class Circle final : public Shape {
+ public:
+  Circle(Point center, double radius) : center_{center}, radius_{radius} {
+    if (!std::isfinite(radius) || radius < 0.0) {
+      throw std::invalid_argument{"radius must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return center_;
+  }
+
+  void Translate(Point offset) override {
+    center_.x += offset.x;
+    center_.y += offset.y;
+  }
+
+  double area() const override {
+    constexpr double pi = 3.141592653589793;
+    return pi * radius_ * radius_;
+  }
+
+ private:
+  Point center_;
+  double radius_;
+};
+
+class Rectangle final : public Shape {
+ public:
+  Rectangle(Point corner, double width, double height)
+      : corner_{corner}, width_{width}, height_{height} {
+    if (!std::isfinite(width) || !std::isfinite(height) || width < 0.0 ||
+        height < 0.0) {
+      throw std::invalid_argument{
+          "rectangle dimensions must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return {corner_.x + width_ / 2.0, corner_.y + height_ / 2.0};
+  }
+
+  void Translate(Point offset) override {
+    corner_.x += offset.x;
+    corner_.y += offset.y;
+  }
+
+  double area() const override {
+    return width_ * height_;
+  }
+
+ private:
+  Point corner_;
+  double width_;
+  double height_;
+};
 bool CheckShape(Shape& shape) {
   const Point before = shape.center();
   const double area = shape.area();
@@ -484,6 +823,12 @@ bool CheckShape(Shape& shape) {
   const Point after = shape.center();
   return after.x == before.x + 4.0 && after.y == before.y &&
          shape.area() == area;
+}
+
+int main() {
+  Circle circle{{0.0, 0.0}, 2.0};
+  Rectangle rectangle{{1.0, 1.0}, 3.0, 4.0};
+  std::cout << CheckShape(circle) << CheckShape(rectangle) << '\n';
 }
 ```
 
@@ -510,8 +855,79 @@ prints nothing.
 ### 4. Dynamic dispatch requires indirection
 
 ```cpp
+#include <cmath>
 #include <iostream>
+#include <stdexcept>
 
+struct Point {
+  double x;
+  double y;
+};
+
+class Shape {
+ public:
+  virtual Point center() const = 0;
+  virtual void Translate(Point offset) = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+
+class Circle final : public Shape {
+ public:
+  Circle(Point center, double radius) : center_{center}, radius_{radius} {
+    if (!std::isfinite(radius) || radius < 0.0) {
+      throw std::invalid_argument{"radius must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return center_;
+  }
+
+  void Translate(Point offset) override {
+    center_.x += offset.x;
+    center_.y += offset.y;
+  }
+
+  double area() const override {
+    constexpr double pi = 3.141592653589793;
+    return pi * radius_ * radius_;
+  }
+
+ private:
+  Point center_;
+  double radius_;
+};
+
+class Rectangle final : public Shape {
+ public:
+  Rectangle(Point corner, double width, double height)
+      : corner_{corner}, width_{width}, height_{height} {
+    if (!std::isfinite(width) || !std::isfinite(height) || width < 0.0 ||
+        height < 0.0) {
+      throw std::invalid_argument{
+          "rectangle dimensions must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return {corner_.x + width_ / 2.0, corner_.y + height_ / 2.0};
+  }
+
+  void Translate(Point offset) override {
+    corner_.x += offset.x;
+    corner_.y += offset.y;
+  }
+
+  double area() const override {
+    return width_ * height_;
+  }
+
+ private:
+  Point corner_;
+  double width_;
+  double height_;
+};
 void PrintArea(const Shape& shape) {
   std::cout << shape.area() << '\n';
 }
@@ -520,6 +936,16 @@ void DemonstrateDispatch() {
   Circle circle{{0.0, 0.0}, 2.0};
   PrintArea(circle); /* calls Circle::area */
 }
+
+int main() {
+  DemonstrateDispatch();
+}
+```
+
+Terminal output:
+
+```text
+12.5664
 ```
 
 The function accepts a base reference, but the virtual call selects behavior
@@ -528,8 +954,22 @@ using the object's dynamic type at run time.
 Passing by value would slice:
 
 ```cpp
-void Wrong(Shape value); /* abstract Shape makes this impossible here */
+class Shape {
+ public:
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+
+void Wrong(Shape) { /* error: abstract Shape cannot be a by-value parameter */
+}
+
+int main() {
+}
 ```
+
+This complete program does not compile: the compiler reports
+`cannot declare parameter to be of abstract type 'Shape'` (the exact wording
+varies by compiler).
 
 For a nonabstract base, copying a derived value into a base object discards the
 derived part. Polymorphic APIs use references or pointers.
@@ -541,13 +981,35 @@ and `struct Derived : Base { const char* Name() const override { return "Derived
 predict the output:
 
 ```cpp
-void ByValue(Base b) { std::cout << b.Name() << ' '; }
-void ByRef(const Base& b) { std::cout << b.Name() << ' '; }
+#include <iostream>
 
-Derived d;
-ByValue(d);
-ByRef(d);
-std::cout << '\n';
+struct Base {
+  virtual const char* Name() const {
+    return "Base";
+  }
+  virtual ~Base() = default;
+};
+
+struct Derived : Base {
+  const char* Name() const override {
+    return "Derived";
+  }
+};
+
+void ByValue(Base b) {
+  std::cout << b.Name() << ' ';
+}
+
+void ByRef(const Base& b) {
+  std::cout << b.Name() << ' ';
+}
+
+int main() {
+  Derived d;
+  ByValue(d);
+  ByRef(d);
+  std::cout << '\n';
+}
 ```
 
 <details>
@@ -571,9 +1033,81 @@ pointer whenever the dynamic type matters.
 ### 5. Polymorphic ownership
 
 ```cpp
+#include <cmath>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <vector>
+
+struct Point {
+  double x;
+  double y;
+};
+
+class Shape {
+ public:
+  virtual Point center() const = 0;
+  virtual void Translate(Point offset) = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+
+class Circle final : public Shape {
+ public:
+  Circle(Point center, double radius) : center_{center}, radius_{radius} {
+    if (!std::isfinite(radius) || radius < 0.0) {
+      throw std::invalid_argument{"radius must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return center_;
+  }
+
+  void Translate(Point offset) override {
+    center_.x += offset.x;
+    center_.y += offset.y;
+  }
+
+  double area() const override {
+    constexpr double pi = 3.141592653589793;
+    return pi * radius_ * radius_;
+  }
+
+ private:
+  Point center_;
+  double radius_;
+};
+
+class Rectangle final : public Shape {
+ public:
+  Rectangle(Point corner, double width, double height)
+      : corner_{corner}, width_{width}, height_{height} {
+    if (!std::isfinite(width) || !std::isfinite(height) || width < 0.0 ||
+        height < 0.0) {
+      throw std::invalid_argument{
+          "rectangle dimensions must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return {corner_.x + width_ / 2.0, corner_.y + height_ / 2.0};
+  }
+
+  void Translate(Point offset) override {
+    corner_.x += offset.x;
+    corner_.y += offset.y;
+  }
+
+  double area() const override {
+    return width_ * height_;
+  }
+
+ private:
+  Point corner_;
+  double width_;
+  double height_;
+};
 
 void PrintExampleAreas() {
   std::vector<std::unique_ptr<Shape>> shapes;
@@ -583,6 +1117,10 @@ void PrintExampleAreas() {
   for (const auto& shape : shapes) {
     std::cout << shape->area() << '\n';
   }
+}
+
+int main() {
+  PrintExampleAreas();
 }
 ```
 
@@ -665,6 +1203,32 @@ What would be wrong if `~B2` were not virtual?
 
 <details>
 <summary>Reveal solution</summary>
+
+A complete program:
+
+```cpp
+#include <iostream>
+#include <memory>
+
+struct B2 {
+  virtual ~B2() {
+    std::cout << "~B2 ";
+  }
+};
+
+struct D2 : B2 {
+  ~D2() override {
+    std::cout << "~D2 ";
+  }
+};
+
+int main() {
+  {
+    std::unique_ptr<B2> p = std::make_unique<D2>();
+  }
+  std::cout << '\n';
+}
+```
 
 Terminal output:
 
@@ -751,6 +1315,80 @@ printed order and the result, and say which node owns which child.
 <details>
 <summary>Reveal solution</summary>
 
+A complete program:
+
+```cpp
+#include <iostream>
+#include <memory>
+#include <utility>
+
+class Rule {
+ public:
+  virtual double Evaluate(double x) const = 0;
+  virtual ~Rule() = default;
+};
+
+class Literal final : public Rule {
+ public:
+  explicit Literal(double value) : value_{value} {
+  }
+  double Evaluate(double) const override {
+    std::cout << "lit " << value_ << ' ';
+    return value_;
+  }
+
+ private:
+  double value_;
+};
+
+class Input final : public Rule {
+ public:
+  double Evaluate(double x) const override {
+    std::cout << "in ";
+    return x;
+  }
+};
+
+class Add final : public Rule {
+ public:
+  Add(std::unique_ptr<Rule> left, std::unique_ptr<Rule> right)
+      : left_{std::move(left)}, right_{std::move(right)} {
+  }
+  double Evaluate(double x) const override {
+    const double left = left_->Evaluate(x);
+    const double right = right_->Evaluate(x);
+    return left + right;
+  }
+
+ private:
+  std::unique_ptr<Rule> left_;
+  std::unique_ptr<Rule> right_;
+};
+
+class Mul final : public Rule {
+ public:
+  Mul(std::unique_ptr<Rule> left, std::unique_ptr<Rule> right)
+      : left_{std::move(left)}, right_{std::move(right)} {
+  }
+  double Evaluate(double x) const override {
+    const double left = left_->Evaluate(x);
+    const double right = right_->Evaluate(x);
+    return left * right;
+  }
+
+ private:
+  std::unique_ptr<Rule> left_;
+  std::unique_ptr<Rule> right_;
+};
+
+int main() {
+  const Add rule{std::make_unique<Literal>(2.0),
+                 std::make_unique<Mul>(std::make_unique<Input>(),
+                                       std::make_unique<Literal>(3.0))};
+  std::cout << rule.Evaluate(4.0) << '\n';
+}
+```
+
 Terminal output (evaluation is left child first):
 
 ```text
@@ -781,6 +1419,13 @@ dynamic dispatch, not an optimized evaluation order.
 “A game entity has a position” suggests composition:
 
 ```cpp
+#include <iostream>
+
+struct Point {
+  double x{0.0};
+  double y{0.0};
+};
+
 struct Transform {
   Point position{0.0, 0.0};
 };
@@ -790,10 +1435,35 @@ struct Sprite {
 };
 
 class Entity {
+ public:
+  void Move(Point offset) {
+    transform_.position.x += offset.x;
+    transform_.position.y += offset.y;
+  }
+  Point position() const {
+    return transform_.position;
+  }
+  int asset_id() const {
+    return sprite_.asset_id;
+  }
+
  private:
   Transform transform_;
   Sprite sprite_;
 };
+
+int main() {
+  Entity entity;
+  entity.Move({3.0, 4.0});
+  std::cout << entity.position().x << ' ' << entity.position().y << ' '
+            << entity.asset_id() << '\n';
+}
+```
+
+Terminal output:
+
+```text
+3 4 0
 ```
 
 “A tower is a kind of game object that satisfies the game-object interface” may
@@ -835,14 +1505,27 @@ This is a design classification with no terminal output.
 ### Strategy through composition
 
 ```cpp
+#include <iostream>
 #include <memory>
 #include <stdexcept>
 #include <utility>
+
+struct Point {
+  double x;
+  double y;
+};
 
 class Movement {
  public:
   virtual Point Next(Point current, double seconds) = 0;
   virtual ~Movement() = default;
+};
+
+class HoldMovement final : public Movement {
+ public:
+  Point Next(Point current, double) override {
+    return current;
+  }
 };
 
 class MovingMonster {
@@ -857,6 +1540,24 @@ class MovingMonster {
  private:
   std::unique_ptr<Movement> movement_;
 };
+
+int main() {
+  MovingMonster monster{std::make_unique<HoldMovement>()};
+  std::cout << "monster created\n";
+  (void)monster;
+  try {
+    MovingMonster invalid{nullptr};
+  } catch (const std::invalid_argument& error) {
+    std::cout << error.what() << '\n';
+  }
+}
+```
+
+Terminal output:
+
+```text
+monster created
+movement is required
 ```
 
 Monster type and movement policy now vary independently. The monster uniquely
@@ -873,10 +1574,76 @@ from `{1, 1}` by `0.5`, and the effect of `MovingMonster bad{nullptr}`.
 <details>
 <summary>Reveal solution</summary>
 
-Terminal output of the two points (`x y` each):
+A complete program:
+
+```cpp
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+
+struct Point {
+  double x;
+  double y;
+};
+
+class Movement {
+ public:
+  virtual Point Next(Point current, double seconds) = 0;
+  virtual ~Movement() = default;
+};
+
+class Linear final : public Movement {
+ public:
+  Point Next(Point current, double seconds) override {
+    return {current.x + 2.0 * seconds, current.y};
+  }
+};
+
+class Hold final : public Movement {
+ public:
+  Point Next(Point current, double) override {
+    return current;
+  }
+};
+
+class MovingMonster {
+ public:
+  explicit MovingMonster(std::unique_ptr<Movement> movement)
+      : movement_{std::move(movement)} {
+    if (movement_ == nullptr) {
+      throw std::invalid_argument{"movement is required"};
+    }
+  }
+
+  Point Step(Point current, double seconds) {
+    return movement_->Next(current, seconds);
+  }
+
+ private:
+  std::unique_ptr<Movement> movement_;
+};
+
+int main() {
+  MovingMonster runner{std::make_unique<Linear>()};
+  MovingMonster statue{std::make_unique<Hold>()};
+  const Point moved = runner.Step({1.0, 1.0}, 0.5);
+  const Point held = statue.Step({1.0, 1.0}, 0.5);
+  std::cout << moved.x << ' ' << moved.y << ' ' << held.x << ' ' << held.y
+            << '\n';
+  try {
+    MovingMonster bad{nullptr};
+  } catch (const std::invalid_argument& error) {
+    std::cout << error.what() << '\n';
+  }
+}
+```
+
+Terminal output of the two points (`x y` each), then the rejection message:
 
 ```text
 2 1 1 1
+movement is required
 ```
 
 `Linear` moves to `{2, 1}`; `Hold` stays at `{1, 1}`. `MovingMonster bad{nullptr}`
@@ -1048,9 +1815,98 @@ Repeated run-time type tests can signal that a base interface is missing an
 operation:
 
 ```cpp
-if (auto* circle = dynamic_cast<Circle*>(shape)) {
-  /* Circle-specific behavior */
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+
+struct Point {
+  double x;
+  double y;
+};
+
+class Shape {
+ public:
+  virtual Point center() const = 0;
+  virtual void Translate(Point offset) = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+
+class Circle final : public Shape {
+ public:
+  Circle(Point center, double radius) : center_{center}, radius_{radius} {
+    if (!std::isfinite(radius) || radius < 0.0) {
+      throw std::invalid_argument{"radius must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return center_;
+  }
+
+  void Translate(Point offset) override {
+    center_.x += offset.x;
+    center_.y += offset.y;
+  }
+
+  double area() const override {
+    constexpr double pi = 3.141592653589793;
+    return pi * radius_ * radius_;
+  }
+
+ private:
+  Point center_;
+  double radius_;
+};
+
+class Rectangle final : public Shape {
+ public:
+  Rectangle(Point corner, double width, double height)
+      : corner_{corner}, width_{width}, height_{height} {
+    if (!std::isfinite(width) || !std::isfinite(height) || width < 0.0 ||
+        height < 0.0) {
+      throw std::invalid_argument{
+          "rectangle dimensions must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return {corner_.x + width_ / 2.0, corner_.y + height_ / 2.0};
+  }
+
+  void Translate(Point offset) override {
+    corner_.x += offset.x;
+    corner_.y += offset.y;
+  }
+
+  double area() const override {
+    return width_ * height_;
+  }
+
+ private:
+  Point corner_;
+  double width_;
+  double height_;
+};
+
+int main() {
+  Circle circle{{0.0, 0.0}, 2.0};
+  Shape* shape = &circle;
+
+  if (auto* as_circle = dynamic_cast<Circle*>(shape)) {
+    std::cout << "circle with area " << as_circle->area() << '\n';
+  }
+  if (dynamic_cast<Rectangle*>(shape) == nullptr) {
+    std::cout << "not a rectangle\n";
+  }
 }
+```
+
+Terminal output:
+
+```text
+circle with area 12.5664
+not a rectangle
 ```
 
 `dynamic_cast` safely checks a polymorphic dynamic type. Never use `static_cast`
@@ -1061,13 +1917,97 @@ When the set of alternatives is small and closed, `std::variant` offers
 value-based rather than inheritance-based polymorphism:
 
 ```cpp
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
 #include <variant>
+
+struct Point {
+  double x;
+  double y;
+};
+
+class Shape {
+ public:
+  virtual Point center() const = 0;
+  virtual void Translate(Point offset) = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+
+class Circle final : public Shape {
+ public:
+  Circle(Point center, double radius) : center_{center}, radius_{radius} {
+    if (!std::isfinite(radius) || radius < 0.0) {
+      throw std::invalid_argument{"radius must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return center_;
+  }
+
+  void Translate(Point offset) override {
+    center_.x += offset.x;
+    center_.y += offset.y;
+  }
+
+  double area() const override {
+    constexpr double pi = 3.141592653589793;
+    return pi * radius_ * radius_;
+  }
+
+ private:
+  Point center_;
+  double radius_;
+};
+
+class Rectangle final : public Shape {
+ public:
+  Rectangle(Point corner, double width, double height)
+      : corner_{corner}, width_{width}, height_{height} {
+    if (!std::isfinite(width) || !std::isfinite(height) || width < 0.0 ||
+        height < 0.0) {
+      throw std::invalid_argument{
+          "rectangle dimensions must be finite and nonnegative"};
+    }
+  }
+
+  Point center() const override {
+    return {corner_.x + width_ / 2.0, corner_.y + height_ / 2.0};
+  }
+
+  void Translate(Point offset) override {
+    corner_.x += offset.x;
+    corner_.y += offset.y;
+  }
+
+  double area() const override {
+    return width_ * height_;
+  }
+
+ private:
+  Point corner_;
+  double width_;
+  double height_;
+};
 
 using ShapeValue = std::variant<Circle, Rectangle>;
 
 double Area(const ShapeValue& shape) {
   return std::visit([](const auto& value) { return value.area(); }, shape);
 }
+
+int main() {
+  std::cout << Area(ShapeValue{Rectangle{{0.0, 0.0}, 2.0, 3.0}}) << ' '
+            << Area(ShapeValue{Circle{{0.0, 0.0}, 1.0}}) << '\n';
+}
+```
+
+Terminal output:
+
+```text
+6 3.14159
 ```
 
 A virtual hierarchy makes adding a derived type comparatively local. A variant
