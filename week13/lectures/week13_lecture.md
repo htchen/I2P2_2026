@@ -1654,6 +1654,113 @@ uniquely owns the strategy; its destructor releases it through the virtual
 
 </details>
 
+#### Try it now [Extension] — compare a type switch with a swappable strategy (6 minutes)
+
+Both programs below move a monster from `{1, 1}` for `0.5` seconds. Version A
+stores a `Kind` and branches on it; version B asks a `Movement` object that the
+monster owns. Predict the three printed lines, then answer: to add a flying
+movement, which code must change in A, and which in B? What can B do while the
+program is running that A's `Kind` approach cannot do without extra branches?
+
+<details>
+<summary>Reveal solution</summary>
+
+```cpp
+#include <iostream>
+#include <memory>
+#include <utility>
+
+struct Point {
+  double x;
+  double y;
+};
+
+// Version A: the movement rule is written into one function.
+enum class Kind { kRunner, kStatue };
+
+Point StepByKind(Kind kind, Point current, double seconds) {
+  if (kind == Kind::kRunner) {
+    return {current.x + 2.0 * seconds, current.y};
+  }
+  return current; /* kStatue */
+}
+
+// Version B: the movement rule is an object that the monster owns.
+class Movement {
+ public:
+  virtual Point Next(Point current, double seconds) = 0;
+  virtual ~Movement() = default;
+};
+
+class Linear final : public Movement {
+ public:
+  Point Next(Point current, double seconds) override {
+    return {current.x + 2.0 * seconds, current.y};
+  }
+};
+
+class Hold final : public Movement {
+ public:
+  Point Next(Point current, double) override {
+    return current;
+  }
+};
+
+class Monster {
+ public:
+  explicit Monster(std::unique_ptr<Movement> movement)
+      : movement_{std::move(movement)} {
+  }
+
+  Point Step(Point current, double seconds) {
+    return movement_->Next(current, seconds);
+  }
+
+  void SetMovement(std::unique_ptr<Movement> movement) {
+    movement_ = std::move(movement);
+  }
+
+ private:
+  std::unique_ptr<Movement> movement_;
+};
+
+int main() {
+  const Point a = StepByKind(Kind::kRunner, {1.0, 1.0}, 0.5);
+  std::cout << "A: " << a.x << ' ' << a.y << '\n';
+
+  Monster monster{std::make_unique<Hold>()};
+  Point p = monster.Step({1.0, 1.0}, 0.5);
+  std::cout << "B (Hold): " << p.x << ' ' << p.y << '\n';
+
+  monster.SetMovement(std::make_unique<Linear>()); /* same monster, new rule */
+  p = monster.Step({1.0, 1.0}, 0.5);
+  std::cout << "B (Linear): " << p.x << ' ' << p.y << '\n';
+}
+```
+
+Terminal output:
+
+```text
+A: 2 1
+B (Hold): 1 1
+B (Linear): 2 1
+```
+
+In A, `Kind::kRunner` moves `x` by `2 * 0.5 = 1`, giving `{2, 1}`. In B the first
+monster holds still, so `{1, 1}` is unchanged; after `SetMovement` the same
+object uses `Linear` and returns `{2, 1}`.
+
+To add a flyer, A needs a new `Kind` value and another branch inside
+`StepByKind`, and every other function that branches on `Kind` must be found
+and edited. B needs one new `Movement` subclass; `Monster` and the code that
+calls `Step` are untouched, and the compiler checks the new class against the
+`Movement` interface. B can also change an existing monster's rule while the
+program runs, because the strategy is a member that can be replaced, whereas a
+monster's type cannot change after it is created. This is a design comparison;
+the monster class has no movement logic of its own.
+
+</details>
+
 ---
 
 ### 8. Final-project reading strategy
