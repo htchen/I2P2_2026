@@ -99,9 +99,12 @@ coding, questions, transitions, and a short break.
 This week combines earlier tools. A `vector<vector<int>>` adjacency list and a
 `queue` are the Week 11 containers; the *visited* record is the same kind of
 lifetime and invariant discipline as Week 9; and the unit tests ask you to
-separate the model from input and output as in Week 8. The search algorithms
-themselves introduce no new C++ syntax, so concentrate on what each data
-structure guarantees at every step.
+separate the model from input and output as in Week 8. Recursive DFS extends
+the Week 6 tree traversals to structures that may contain cycles. Puzzle states
+are small Rule-of-Zero value types from Week 12, and the interchangeable search
+policy (BFS, DFS, or a weighted variant) plays the role of the Week 13 strategy.
+The search algorithms themselves introduce no new C++ syntax, so concentrate on
+what each data structure guarantees at every step.
 
 ### 1. Graph vocabulary
 
@@ -467,8 +470,8 @@ if it is written to.
 
 std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
                                              int goal) {
-  const int unseen = -1;
-  std::vector<int> parent(graph.size(), unseen);
+  constexpr int kUnseen = -1;
+  std::vector<int> parent(graph.size(), kUnseen);
   std::queue<int> frontier;
 
   parent.at(start) = start;
@@ -481,14 +484,14 @@ std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
     if (current == goal) break;
 
     for (int next : graph.at(current)) {
-      if (parent.at(next) == unseen) {
+      if (parent.at(next) == kUnseen) {
         parent.at(next) = current; /* mark before enqueue */
         frontier.push(next);
       }
     }
   }
 
-  if (parent.at(goal) == unseen) return std::nullopt;
+  if (parent.at(goal) == kUnseen) return std::nullopt;
 
   std::vector<int> path;
   for (int vertex = goal;; vertex = parent.at(vertex)) {
@@ -548,8 +551,8 @@ many frontier entries may duplicate the same vertex.
 #### Try it now [Core live] — compare marking times (3 minutes)
 
 If BFS marked a vertex only when it was removed from the queue, list the queue
-after `A` and `B` have been processed on the example graph. Which vertex appears
-twice?
+after `A`, `B`, and `C` have been processed on the example graph. Which vertex
+appears twice?
 
 <details>
 <summary>Reveal solution</summary>
@@ -559,13 +562,13 @@ Trace of the queue from front to back (not program output):
 ```text
 after A: B C
 after B: C D E
+after C: D E E F
 ```
 
-If marking happens at removal, `C` has not yet been processed and so cannot
-block `E` from being enqueued again when `C` is later examined: the queue would
-then contain `E` twice, once from `B` and once from `C`. Marking at enqueue makes
-the second discovery of `E` fail immediately and keeps each vertex in the queue
-at most once.
+`B` enqueues `E`, but `E` stays unmarked while it waits in the queue. When `C`
+is processed, its neighbor `E` therefore still looks unseen and is enqueued a
+second time. Marking at enqueue makes the second discovery of `E` fail
+immediately and keeps each vertex in the queue at most once.
 
 </details>
 
@@ -658,6 +661,45 @@ for later validation or rendering. If a sparse problem genuinely needs more
 metadata in each queue item, prefer a small named `struct` when positional
 `tuple<int, int, int>` fields would obscure which integer means what.
 
+Trace the small map below with two sources and two required targets, one of
+which must detour around a wall. Record the queue by layers and the distance
+matrix after each layer. Then add one wall below the upper target and identify
+exactly which result changes.
+
+#### Try it now [Core live] — trace multi-source layers (6 minutes)
+
+For this map (`S` source, `T` required target, `#` wall, `.` open), compute the
+final distance matrix with all sources at distance zero:
+
+```text
+S.#T
+..#.
+S..T
+```
+
+Which layer first reaches the upper `T`, and how does the answer change if the
+open cell directly below it were a wall?
+
+<details>
+<summary>Reveal solution</summary>
+
+Final distances (`-1` means unseen; one row per line):
+
+```text
+0 1 -1 5
+1 2 -1 4
+0 1 2 3
+```
+
+Layer 0 contains both sources. The lower `T` is reached in layer 3 by moving
+right along the bottom row. The upper `T` is reached in layer 5, because the
+wall column forces the path around through `(2,3)` and `(1,3)`. A wall at
+`(1,3)` removes that detour, leaving the upper `T` unseen, so completion would be
+impossible rather than a larger number. Seeding both sources before the first pop
+makes each cell's distance the nearest-source distance.
+
+</details>
+
 ---
 
 ### From distances to a completion result
@@ -693,45 +735,6 @@ unseen sentinel, completion is impossible and the result must be an explicit
 failure such as `std::nullopt`, not a large number that can be mistaken for a
 time. With no targets, the specification must say whether the result is `0` or
 an invalid-input error.
-
-</details>
-
-Trace a small map with two sources, one wall-separated target, and one target
-equidistant from both sources. Record the queue by layers and the distance
-matrix after each layer. Then remove one wall and identify exactly which result
-changes.
-
-#### Try it now [Core live] — trace multi-source layers (6 minutes)
-
-For this map (`S` source, `T` required target, `#` wall, `.` open), compute the
-final distance matrix with all sources at distance zero:
-
-```text
-S.#T
-..#.
-S..T
-```
-
-Which layer first reaches the upper `T`, and how does the answer change if the
-open cell directly below it were a wall?
-
-<details>
-<summary>Reveal solution</summary>
-
-Final distances (`-1` means unseen; one row per line):
-
-```text
-0 1 -1 5
-1 2 -1 4
-0 1 2 3
-```
-
-Layer 0 contains both sources. The lower `T` is reached in layer 3 by moving
-right along the bottom row. The upper `T` is reached in layer 5, because the
-wall column forces the path around through `(2,3)` and `(1,3)`. A wall at
-`(1,3)` removes that detour, leaving the upper `T` unseen, so completion would be
-impossible rather than a larger number. Seeding both sources before the first pop
-makes each cell's distance the nearest-source distance.
 
 </details>
 
@@ -1047,9 +1050,13 @@ empty or full. The visited map prevents infinite cycles and unnecessary work.
 #include <map>
 #include <queue>
 
-std::map<State, State> parent;
+std::map<State, ParentRecord> discovered;  // visited set + parent + action
 std::queue<State> frontier;
 ```
+
+The `discovered` map from the previous section is also the visited set: a state
+is seen exactly when it has an entry. A plain `std::map<State, State>` of
+parents would serve the same role when the explanation text is not needed.
 
 For larger state spaces, `unordered_map` can improve average lookup if `State`
 has a correct equality operation and hash function.
@@ -1092,6 +1099,7 @@ defects and the failing hand-drawn test for the first one.
 3. Rebuilding forward is wrong: parents point backward, so walk from `goal` and
    reverse.
 4. A FIFO queue does not minimize weighted cost; use Dijkstra for weights.
+
 The first defect shows up as `E` appearing twice in the queue on the hand-drawn
 six-vertex graph. This is a code review; no program output.
 
@@ -1128,6 +1136,7 @@ unreachable”, and “graph with a cycle” on a graph of your choice.
 - Goal unreachable: two disconnected vertices give `std::nullopt`.
 - Cycle: the triangle `0-1-2-0` from `0` to `2` returns the one-edge path
   `[0, 2]`, and the traversal terminates because of the visited set.
+
 For each case, state the expected result before running the implementation. This
 is a test plan with no required terminal output.
 

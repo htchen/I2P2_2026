@@ -20,6 +20,12 @@ Seed all starting cells at distance zero, then compute shortest grid distances.
 Predict the queue contents layer by layer and return absence when a target is
 unreachable. Treat an empty or ragged grid, an out-of-bounds coordinate, or a
 blocked source/target as invalid input rather than as an unreachable result.
+Complete `ShortestDistance` for one target and `CompletionTime` for a list of
+required targets: the completion time is the maximum target distance, an empty
+list completes at time 0, and one unreachable target makes the whole result
+absent. The driver uses the lecture's two-source map `S.#T / ..#. / S..T`, so
+the expected distances `5` and `3` and the completion time `5` can be checked
+against your hand trace before running the program.
 
 ## Hour 3 — Implicit states
 
@@ -41,6 +47,7 @@ c++ -std=c++17 -Wall -Wextra -Wpedantic \
 
 After all three hourly tasks are complete, the final line is
 `all Week 14 starter checks passed`. Use [`../examples.cpp`](../examples.cpp)
-afterward for complete adjacency-list DFS, grid BFS, and Water Jugs references.
+afterward for complete adjacency-list DFS, multi-source grid BFS with
+completion time, and Water Jugs references.
 The geometric component bodies remain an exercise; the supplied driver,
 diagrams, and edge-case contract are their oracle.

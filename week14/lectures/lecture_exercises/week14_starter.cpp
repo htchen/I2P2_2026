@@ -67,6 +67,20 @@ std::optional<std::size_t> ShortestDistance(
   return std::nullopt;
 }
 
+std::optional<std::size_t> CompletionTime(
+    const std::vector<std::vector<char>>& grid,
+    const std::vector<std::pair<int, int>>& starts,
+    const std::vector<std::pair<int, int>>& targets) {
+  // TODO: run one multi-source BFS (a helper shared with ShortestDistance is
+  // fine), then return the maximum target distance. Return absence if any
+  // target is unreachable; an empty target list completes at time 0. Throw for
+  // a malformed grid or a blocked/out-of-bounds source or target.
+  (void)grid;
+  (void)starts;
+  (void)targets;
+  return std::nullopt;
+}
+
 struct State {
   int a;
   int b;
@@ -143,7 +157,47 @@ int main() {
 
   const std::vector<std::vector<char>> grid{{'.', '.', '#'}, {'.', '.', '.'}};
   const auto distance = ShortestDistance(grid, {{0, 0}}, {1, 2});
-  if (!Check(distance && *distance == 3, "multi-source grid BFS")) {
+  if (!Check(distance && *distance == 3, "single-source grid BFS")) {
+    return 1;
+  }
+
+  // The lecture's multi-source map: S.#T / ..#. / S..T
+  std::vector<std::vector<char>> map{
+      {'S', '.', '#', 'T'}, {'.', '.', '#', '.'}, {'S', '.', '.', 'T'}};
+  const std::vector<std::pair<int, int>> sources{{0, 0}, {2, 0}};
+  const std::vector<std::pair<int, int>> targets{{0, 3}, {2, 3}};
+  const auto upper = ShortestDistance(map, sources, {0, 3});
+  const auto lower = ShortestDistance(map, sources, {2, 3});
+  if (!Check(upper && *upper == 5 && lower && *lower == 3,
+             "multi-source grid BFS uses the nearest source")) {
+    return 1;
+  }
+  const auto completion = CompletionTime(map, sources, targets);
+  const auto no_targets = CompletionTime(map, sources, {});
+  if (!Check(completion && *completion == 5 && no_targets && *no_targets == 0,
+             "completion time is the maximum target distance")) {
+    return 1;
+  }
+  map[1][3] = '#';
+  if (!Check(!ShortestDistance(map, sources, {0, 3}) &&
+                 !CompletionTime(map, sources, targets),
+             "an isolated target produces absence")) {
+    return 1;
+  }
+  bool rejected_ragged = false;
+  try {
+    (void)ShortestDistance({{'.', '.'}, {'.'}}, {{0, 0}}, {0, 1});
+  } catch (const std::invalid_argument&) {
+    rejected_ragged = true;
+  }
+  bool rejected_source = false;
+  try {
+    (void)CompletionTime(map, {{0, 2}}, targets);
+  } catch (const std::invalid_argument&) {
+    rejected_source = true;
+  }
+  if (!Check(rejected_ragged && rejected_source,
+             "malformed grids and blocked sources are invalid input")) {
     return 1;
   }
 
