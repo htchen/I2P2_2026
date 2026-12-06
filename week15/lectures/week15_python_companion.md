@@ -5,7 +5,8 @@ Dijkstra's algorithm, state encoding, and run-length encoding transfer
 directly to Python. Structured bindings, variant visitors, fold expressions,
 ranges, concepts, and formatters have close Python relatives, but Python checks
 most of those contracts at run time rather than at compile time. The runnable
-[`python_examples.py`](python_examples.py) tests every translation below.
+[`python_examples.py`](python_examples.py) tests every translation below that
+has Python code.
 
 ## Relationship labels
 
@@ -24,7 +25,7 @@ Every fenced example in the Week 15 note is accounted for below.
 | `RiverState`, `BankIsSafe`, `IsLegal`, and the crossing-count BFS | Direct algorithm | Frozen ordered dataclass, the same two-bank check, and `solve_river` |
 | Bridge and Torch plans table | Direct algorithm | Same arithmetic; `min_crossing_time` returns 17 |
 | Dijkstra loop with `priority_queue` | Direct algorithm, different container | `heapq` is already a min-heap; stale entries are skipped the same way |
-| Priority-queue trace | Direct algorithm | `shortest_cost` returns 6 on the same graph |
+| Weighted trace-graph diagram and priority-queue trace | Direct algorithm | `shortest_cost` returns 6 on the same edges |
 | `TorchState` bitmask encoding and key printout | Direct algorithm | Python integers hold the same bits; `0b0011 \| 1 << 4 == 19` |
 | `Divide`, map-loop bindings, and the copy/reference trace | Closest model | Tuple unpacking and `dict.items()` bind names to the same objects; there is no copy-or-reference choice |
 | `if` with an initializer | Closest model | The walrus operator `:=`, but its name outlives the `if` |
@@ -89,7 +90,8 @@ if (found := scores.get("Bob")) is not None:
     print(found)
 ```
 
-Unlike the C++17 form, `found` remains visible after the `if` statement.
+Unlike the C++17 form, `found` remains visible after the `if` statement;
+`python_examples.py` asserts that it still holds `81`.
 
 ## Variant visitors and `match`
 
@@ -145,7 +147,9 @@ class SupportsAdd(Protocol):
 ```
 
 The interpreter ignores it; only a static type checker such as mypy reports a
-type that lacks `__add__`. C++ rejects the call during compilation.
+type that lacks `__add__`. In `python_examples.py`, `total([object()],
+object())` starts running and raises `TypeError` at the first `+`. C++ rejects
+the call during compilation.
 
 ## `__format__` and `std::formatter`
 
@@ -171,8 +175,9 @@ the format string is a literal.
   makes that choice.
 - **OpenMP:** `#pragma omp parallel for reduction` runs C++ loop iterations on
   several threads with private partial sums. In the default CPython build,
-  threads do not execute Python bytecode in parallel, so the speedup comes from libraries such as
-  NumPy or from separate processes, each with its own memory. A data race on a
+  threads do not execute Python bytecode in parallel, so the speedup comes
+  from libraries such as NumPy or from separate processes, each with its own
+  memory. A data race on a
   shared C++ integer is undefined behavior; Python's equivalent risk is a lost
   update between processes or threads, which is a logic error rather than
   undefined behavior.
@@ -186,3 +191,10 @@ the format string is a literal.
 - Prefer the binary fold or an explicit initial value whenever an empty input
   is possible.
 - Remember that both generators and views refer to data they do not own.
+
+Runnable versions are collected in
+[`python_examples.py`](python_examples.py). Run them with:
+
+```sh
+python3 week15/lectures/python_examples.py
+```

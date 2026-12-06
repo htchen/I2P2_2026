@@ -195,6 +195,15 @@ class SupportsAdd(Protocol):
     def __add__(self, other: SupportsAdd) -> SupportsAdd: ...
 
 
+def total(values: list[SupportsAdd], start: SupportsAdd) -> SupportsAdd:
+    # Closest model of the Addable concept: the Protocol documents the
+    # requirement, but only a static type checker enforces it.
+    result = start
+    for value in values:
+        result = result + value
+    return result
+
+
 @dataclass(frozen=True)
 class Money:
     cents: int
@@ -226,6 +235,12 @@ def main() -> None:
     x = 10         # immutable, so rebinding x never changes the list
     assert values == [1, 2] and (x, y) == (10, 2)
 
+    scores = {"Alice": 96, "Bob": 81}
+    if (found := scores.get("Bob")) is not None:
+        message = f"Bob now has {found}"
+    assert message == "Bob now has 81"
+    assert found == 81  # unlike a C++17 if initializer, still in scope
+
     events: list[Event] = [KeyPress("w"), MouseClick(3, 4), Tick(0.016)]
     assert [describe(event) for event in events] == [
         "key w", "click (3,4)", "tick 16 ms"]
@@ -243,7 +258,14 @@ def main() -> None:
     squares = (2 * n * n - 1 for n in [17, 5, 41])
     assert [value for value in squares if is_prime(value)] == [577, 3361]
 
-    assert sum([Money(150), Money(275)], Money(0)) == Money(425)
+    assert total([Money(150), Money(275)], Money(0)) == Money(425)
+    assert total([1, 2, 3], 0) == 6 and total(["con", "cept"], "") == "concept"
+    try:
+        total([object()], object())
+    except TypeError:
+        pass  # the missing __add__ is found only when the code runs
+    else:
+        raise AssertionError("an object without __add__ was added")
     assert f"{Money(150)} {Money(-5)}" == "$1.50 -$0.05"
     try:
         f"{Money(1):q}"

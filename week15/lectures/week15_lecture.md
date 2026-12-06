@@ -110,6 +110,7 @@ same material, assembled once, is [`examples.cpp`](examples.cpp) and
 > **Hour 1 route:** [Another unweighted puzzle](#1-another-unweighted-puzzle-missionaries-and-cannibals)
 > → [When actions have different costs](#2-when-actions-have-different-costs)
 > → [Dijkstra's algorithm](#3-dijkstras-algorithm)
+> → [Auditing generated code](#auditing-generated-dijkstra-code)
 > → [Encoding the torch state](#4-encoding-the-torch-state)
 > → [weighted-search lab](#hour-1-weighted-search-lab)
 
@@ -437,9 +438,19 @@ directly and avoids negating every cost twice.
 
 #### Try it now [Core live] — trace the priority queue (6 minutes)
 
-A directed graph has edges `S→A 1`, `S→B 4`, `A→B 2`, `A→C 6`, and `B→C 3`.
-Trace Dijkstra from `S`: list the queue after each pop, mark the stale entry,
-and give the final cost and path to `C`.
+Trace Dijkstra from `S` on this directed graph, whose edge labels are costs:
+
+```mermaid
+flowchart LR
+    S((S)) -->|1| A((A))
+    S -->|4| B((B))
+    A -->|2| B
+    A -->|6| C((C))
+    B -->|3| C
+```
+
+The edges are `S→A 1`, `S→B 4`, `A→B 2`, `A→C 6`, and `B→C 3`. List the queue
+after each pop, mark the stale entry, and give the final cost and path to `C`.
 
 <details>
 <summary>Reveal solution</summary>
@@ -460,21 +471,47 @@ cannot mark states final at discovery as BFS does.
 
 </details>
 
-#### Try it now [Core live] — remove one line (3 minutes)
+### Auditing generated Dijkstra code
 
-What happens to correctness and to work if the line
-`if (elapsed != best[key]) continue;` is deleted? What happens instead if the
-loop marked each state final when it was first *pushed*?
+AI-generated weighted-search code often compiles and passes a test whose
+cheapest route is also the shortest one, while it:
+
+- marks a state final when it is pushed, which is correct only for BFS;
+- declares `std::priority_queue<Entry>` without `std::greater`, so the most
+  expensive entry is popped first;
+- uses a FIFO `std::queue` and calls the result Dijkstra;
+- negates costs for a max-heap and forgets to negate one of them back;
+- accepts a negative edge cost instead of rejecting it; or
+- omits the stale-entry check, which is still correct but repeats work.
+
+Audit such code with a graph like the one in the previous trace, where the
+first route discovered is not the cheapest. A test in which BFS and Dijkstra
+agree cannot detect any of these defects.
+
+#### Try it now [Core live] — audit generated Dijkstra code (3 minutes)
+
+A generated solver for the previous graph has one of these changes. For each,
+does it still return cost `6` for `C`?
+
+1. The line `if (elapsed != best[key]) continue;` is deleted.
+2. Each state is marked final, and never relaxed again, when it is first pushed.
+3. The queue is declared as `std::priority_queue<Entry> frontier;`.
 
 <details>
 <summary>Reveal solution</summary>
 
-Without the stale check the answer is still correct, because a stale entry's
-successors are relaxed with a larger cost and never win. The loop does extra
-work and may push more entries. Finalizing at push is a correctness bug: in the
-previous trace `B` would keep cost `4`, `C` would be reached through `B` at
-`7`, and the reported answer would be wrong. This is a design explanation; no
-program output.
+Results from running each variant on the trace graph:
+
+| Change | Cost for `C` | Why |
+|--------|--------------|-----|
+| no stale check | `6` | the stale `(4,B)` is expanded again, but `4 + 3` cannot beat `6` |
+| final at push | `7` | `B` is fixed at `4` and `C` at `7` through `A` before the cheaper route through `B` is seen |
+| default max-heap | `7` | `(4,B)` is popped before `(1,A)` and pushes `(7,C)`, which is then popped before `(1,A)` and treated as final |
+
+Only the first change is safe. Variants 2 and 3 fail exactly on a graph where
+the first discovered route is not the cheapest, which is why that graph belongs
+in the test suite. This is a review exercise; the costs come from running each
+variant.
 
 </details>
 
