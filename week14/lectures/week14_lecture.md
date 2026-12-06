@@ -80,6 +80,13 @@ The core-live activities total about 19 minutes in Hour 1, 19 minutes in Hour
 2, and 19 minutes in Hour 3. The remaining time is for explanation, live
 coding, questions, transitions, and a short break.
 
+Every C++ block in this note is a complete program with its own headers and
+`main`, so you can copy any one into a file and compile it. Definitions such as
+`Graph`, `State`, and `Successors` are therefore repeated; read the repetition
+as the price of a block you can run. Each `main` demonstrates its own section
+on an input that does not give away the next **Try it now** answer. The same
+material, assembled once, is [`examples.cpp`](examples.cpp).
+
 ---
 
 ## Hour 1 — Graph representation and depth-first exploration
@@ -147,6 +154,7 @@ For integer vertices `0 .. n-1`:
 
 ```cpp
 #include <cstddef>
+#include <iostream>
 #include <stdexcept>
 #include <vector>
 
@@ -168,7 +176,43 @@ void AddUndirectedEdge(Graph& graph, int a, int b) {
     throw;
   }
 }
+
+int main() {
+  // Vertices A..F are 0..5: edges A-B, A-C, B-D, B-E, C-E, C-F.
+  Graph graph(6);
+  const int edges[][2]{{0, 1}, {0, 2}, {1, 3}, {1, 4}, {2, 4}, {2, 5}};
+  for (const auto& edge : edges) {
+    AddUndirectedEdge(graph, edge[0], edge[1]);
+  }
+  for (std::size_t vertex = 0; vertex < graph.size(); ++vertex) {
+    std::cout << static_cast<char>('A' + vertex) << ':';
+    for (const int neighbor : graph[vertex]) {
+      std::cout << ' ' << static_cast<char>('A' + neighbor);
+    }
+    std::cout << '\n';
+  }
+  try {
+    AddUndirectedEdge(graph, 0, 6);
+  } catch (const std::out_of_range& error) {
+    std::cout << "rejected: " << error.what() << '\n';
+  }
+}
 ```
+
+Output:
+
+```text
+A: B C
+B: A D E
+C: A E F
+D: B
+E: B C
+F: C
+rejected: vertex outside graph
+```
+
+Each undirected edge appears in both endpoint lists, and an invalid endpoint
+leaves the graph unchanged.
 
 An adjacency matrix uses O(V²) storage and gives O(1) edge queries. An adjacency
 list uses O(V + E) storage and iterates neighbors efficiently. Choose based on
@@ -199,6 +243,11 @@ This is a size estimate; no program output is implied.
 ### 3. Depth-first search
 
 ```cpp
+#include <iostream>
+#include <vector>
+
+using Graph = std::vector<std::vector<int>>;
+
 void DfsVisit(const Graph& graph, int vertex, std::vector<char>& visited) {
   visited.at(vertex) = true;
   for (int neighbor : graph.at(vertex)) {
@@ -213,7 +262,24 @@ bool ReachableDfs(const Graph& graph, int start, int goal) {
   DfsVisit(graph, start, visited);
   return visited.at(goal);
 }
+
+int main() {
+  // The example graph A..F (0..5) plus an isolated vertex G (6).
+  const Graph graph{{1, 2}, {0, 3, 4}, {0, 4, 5}, {1}, {1, 2}, {2}, {}};
+  std::cout << std::boolalpha << ReachableDfs(graph, 0, 5) << ' '
+            << ReachableDfs(graph, 3, 5) << ' ' << ReachableDfs(graph, 0, 6)
+            << '\n';
+}
 ```
+
+Output:
+
+```text
+true true false
+```
+
+`D` reaches `F` through `B`, `A`, and `C`; the isolated vertex `G` is never
+marked.
 
 Each `char` stores only the states zero and one here. This avoids
 `std::vector<bool>`, a specialized container whose element access returns a
@@ -465,8 +531,12 @@ if it is written to.
 
 ```cpp
 #include <algorithm>
+#include <iostream>
 #include <optional>
 #include <queue>
+#include <vector>
+
+using Graph = std::vector<std::vector<int>>;
 
 std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
                                              int goal) {
@@ -501,6 +571,31 @@ std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
   std::reverse(path.begin(), path.end());
   return path;
 }
+
+void PrintPath(const Graph& graph, int start, int goal) {
+  if (const auto path = ShortestPath(graph, start, goal)) {
+    for (const int vertex : *path) {
+      std::cout << static_cast<char>('A' + vertex);
+    }
+    std::cout << " (" << path->size() - 1 << " edges)\n";
+  } else {
+    std::cout << "no path to " << static_cast<char>('A' + goal) << '\n';
+  }
+}
+
+int main() {
+  // The example graph A..F (0..5) plus an isolated vertex G (6).
+  const Graph graph{{1, 2}, {0, 3, 4}, {0, 4, 5}, {1}, {1, 2}, {2}, {}};
+  PrintPath(graph, 0, 0);  // start == goal: a valid zero-edge path
+  PrintPath(graph, 0, 6);  // expected absence
+}
+```
+
+Output:
+
+```text
+A (0 edges)
+no path to G
 ```
 
 As established in the Week 11 lecture notes, the optional result distinguishes “no path exists”
@@ -648,12 +743,69 @@ ensures that every reachable cell enters the queue once and avoids using a
 mutated input character as both terrain and visited state.
 
 In C++17, a coordinate may be represented by `std::pair<int, int>` and unpacked
-with a structured binding:
+with a structured binding, `auto [row, column] = frontier.front();`. This
+program seeds two sources and prints the final distance matrix:
 
 ```cpp
-auto [row, column] = frontier.front();
-frontier.pop();
+#include <iostream>
+#include <queue>
+#include <string>
+#include <utility>
+#include <vector>
+
+int main() {
+  // Two sources (S) at simultaneous time zero; '#' is a wall.
+  const std::vector<std::string> grid{"S.#", "...", "#.S"};
+  const int rows = static_cast<int>(grid.size());
+  const int columns = static_cast<int>(grid.front().size());
+  constexpr int kUnseen = -1;
+  std::vector<std::vector<int>> distance(rows,
+                                         std::vector<int>(columns, kUnseen));
+  std::queue<std::pair<int, int>> frontier;
+  for (int row = 0; row < rows; ++row) {
+    for (int column = 0; column < columns; ++column) {
+      if (grid[row][column] == 'S') {
+        distance[row][column] = 0;
+        frontier.push({row, column});
+      }
+    }
+  }
+
+  constexpr int kDirections[4][2]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+  while (!frontier.empty()) {
+    auto [row, column] = frontier.front();
+    frontier.pop();
+    for (const auto& direction : kDirections) {
+      const int next_row = row + direction[0];
+      const int next_column = column + direction[1];
+      if (next_row >= 0 && next_row < rows && next_column >= 0 &&
+          next_column < columns && grid[next_row][next_column] != '#' &&
+          distance[next_row][next_column] == kUnseen) {
+        distance[next_row][next_column] = distance[row][column] + 1;
+        frontier.push({next_row, next_column});
+      }
+    }
+  }
+
+  for (const auto& line : distance) {
+    for (const int value : line) {
+      std::cout << ' ' << value;
+    }
+    std::cout << '\n';
+  }
+}
 ```
+
+Output:
+
+```text
+ 0 1 -1
+ 1 2 1
+ -1 1 0
+```
+
+Both sources start at distance `0`, the walls keep `-1`, and the center is two
+steps from either source.
 
 Distance usually belongs in the distance matrix rather than in every queue
 entry. That makes the discovery invariant visible and leaves the grid available
@@ -832,6 +984,9 @@ For water jugs with capacities A and B, one state is the current amount in each
 jug:
 
 ```cpp
+#include <iostream>
+#include <set>
+
 struct State {
   int a;
   int b;
@@ -843,6 +998,22 @@ struct State {
     return b < other.b;
   }
 };
+
+int main() {
+  // A std::set keeps its keys in operator< order.
+  const std::set<State> states{{2, 0}, {1, 5}, {0, 4}, {1, 3}, {1, 5}};
+  for (const State& state : states) {
+    std::cout << '(' << state.a << ',' << state.b << ") ";
+  }
+  std::cout << "\nsize = " << states.size() << '\n';  // duplicate {1,5} ignored
+}
+```
+
+Output:
+
+```text
+(0,4) (1,3) (1,5) (2,0) 
+size = 4
 ```
 
 This comparison orders states first by the amount in jug A and then, when those
@@ -877,9 +1048,22 @@ legal next states:
 
 ```cpp
 #include <algorithm>
+#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+struct State {
+  int a;
+  int b;
+
+  bool operator<(const State& other) const {
+    if (a != other.a) {
+      return a < other.a;
+    }
+    return b < other.b;
+  }
+};
 
 struct Transition {
   State state;
@@ -887,8 +1071,8 @@ struct Transition {
 };
 
 std::vector<Transition> Successors(State state, int cap_a, int cap_b) {
-  if (cap_a < 0 || cap_b < 0 || state.a < 0 || state.a > cap_a ||
-      state.b < 0 || state.b > cap_b) {
+  if (cap_a < 0 || cap_b < 0 || state.a < 0 || state.a > cap_a || state.b < 0 ||
+      state.b > cap_b) {
     throw std::invalid_argument{"invalid jug state or capacity"};
   }
 
@@ -898,15 +1082,34 @@ std::vector<Transition> Successors(State state, int cap_a, int cap_b) {
                                  {{state.a, 0}, "empty B"}};
 
   const int a_to_b = std::min(state.a, cap_b - state.b);
-  result.push_back(
-      {{state.a - a_to_b, state.b + a_to_b}, "pour A into B"});
+  result.push_back({{state.a - a_to_b, state.b + a_to_b}, "pour A into B"});
 
   const int b_to_a = std::min(state.b, cap_a - state.a);
-  result.push_back(
-      {{state.a + b_to_a, state.b - b_to_a}, "pour B into A"});
+  result.push_back({{state.a + b_to_a, state.b - b_to_a}, "pour B into A"});
   return result;
 }
+
+int main() {
+  for (const Transition& transition : Successors({2, 3}, 3, 5)) {
+    std::cout << '(' << transition.state.a << ',' << transition.state.b << ") "
+              << transition.action << '\n';
+  }
+}
 ```
+
+Output:
+
+```text
+(3,3) fill A
+(2,5) fill B
+(0,3) empty A
+(2,0) empty B
+(0,5) pour A into B
+(3,2) pour B into A
+```
+
+From `(2, 3)` all six actions change the state, and every result satisfies
+`0 <= a <= 3` and `0 <= b <= 5`.
 
 The full solver combines:
 
@@ -950,8 +1153,50 @@ the invariant `0 <= a <= 3`, `0 <= b <= 5` holds for every result.
 ### Record actions, not only parents
 
 ```cpp
+#include <algorithm>
+#include <iostream>
 #include <map>
 #include <optional>
+#include <queue>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+struct State {
+  int a;
+  int b;
+
+  bool operator<(const State& other) const {
+    if (a != other.a) {
+      return a < other.a;
+    }
+    return b < other.b;
+  }
+};
+
+struct Transition {
+  State state;
+  std::string action;
+};
+
+std::vector<Transition> Successors(State state, int cap_a, int cap_b) {
+  if (cap_a < 0 || cap_b < 0 || state.a < 0 || state.a > cap_a || state.b < 0 ||
+      state.b > cap_b) {
+    throw std::invalid_argument{"invalid jug state or capacity"};
+  }
+
+  std::vector<Transition> result{{{cap_a, state.b}, "fill A"},
+                                 {{state.a, cap_b}, "fill B"},
+                                 {{0, state.b}, "empty A"},
+                                 {{state.a, 0}, "empty B"}};
+
+  const int a_to_b = std::min(state.a, cap_b - state.b);
+  result.push_back({{state.a - a_to_b, state.b + a_to_b}, "pour A into B"});
+
+  const int b_to_a = std::min(state.b, cap_a - state.a);
+  result.push_back({{state.a + b_to_a, state.b - b_to_a}, "pour B into A"});
+  return result;
+}
 
 struct SolutionStep {
   State state;
@@ -963,7 +1208,60 @@ struct ParentRecord {
   std::string action;
 };
 
-std::map<State, ParentRecord> discovered;
+std::optional<std::vector<SolutionStep>> Solve(int cap_a, int cap_b,
+                                               int target) {
+  const State start{0, 0};
+  std::map<State, ParentRecord> discovered;
+  discovered.emplace(start, ParentRecord{std::nullopt, "start"});
+  std::queue<State> frontier;
+  frontier.push(start);
+  while (!frontier.empty()) {
+    const State current = frontier.front();
+    frontier.pop();
+    if (current.a == target || current.b == target) {
+      std::vector<SolutionStep> steps;
+      for (State cursor = current;;) {
+        const ParentRecord& record = discovered.at(cursor);
+        steps.push_back({cursor, record.action});
+        if (!record.parent) break;
+        cursor = *record.parent;
+      }
+      std::reverse(steps.begin(), steps.end());
+      return steps;
+    }
+    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
+      // emplace does nothing if the state was already discovered.
+      if (discovered
+              .emplace(transition.state,
+                       ParentRecord{current, transition.action})
+              .second) {
+        frontier.push(transition.state);
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+int main() {
+  if (const auto steps = Solve(3, 5, 1)) {
+    for (const SolutionStep& step : *steps) {
+      std::cout << step.action << " (" << step.state.a << ',' << step.state.b
+                << ")\n";
+    }
+  }
+  std::cout << (Solve(4, 6, 5) ? "found" : "no solution for target 5") << '\n';
+}
+```
+
+Output:
+
+```text
+start (0,0)
+fill A (3,0)
+pour A into B (0,3)
+fill A (3,3)
+pour A into B (1,5)
+no solution for target 5
 ```
 
 At first discovery, store both the predecessor and the action from that
@@ -1047,12 +1345,103 @@ Several actions may produce the same state, especially when a jug is already
 empty or full. The visited map prevents infinite cycles and unnecessary work.
 
 ```cpp
+#include <algorithm>
+#include <iostream>
 #include <map>
+#include <optional>
 #include <queue>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
-std::map<State, ParentRecord> discovered;  // visited set + parent + action
-std::queue<State> frontier;
+struct State {
+  int a;
+  int b;
+
+  bool operator<(const State& other) const {
+    if (a != other.a) {
+      return a < other.a;
+    }
+    return b < other.b;
+  }
+};
+
+struct Transition {
+  State state;
+  std::string action;
+};
+
+std::vector<Transition> Successors(State state, int cap_a, int cap_b) {
+  if (cap_a < 0 || cap_b < 0 || state.a < 0 || state.a > cap_a || state.b < 0 ||
+      state.b > cap_b) {
+    throw std::invalid_argument{"invalid jug state or capacity"};
+  }
+
+  std::vector<Transition> result{{{cap_a, state.b}, "fill A"},
+                                 {{state.a, cap_b}, "fill B"},
+                                 {{0, state.b}, "empty A"},
+                                 {{state.a, 0}, "empty B"}};
+
+  const int a_to_b = std::min(state.a, cap_b - state.b);
+  result.push_back({{state.a - a_to_b, state.b + a_to_b}, "pour A into B"});
+
+  const int b_to_a = std::min(state.b, cap_a - state.a);
+  result.push_back({{state.a + b_to_a, state.b - b_to_a}, "pour B into A"});
+  return result;
+}
+
+struct ParentRecord {
+  std::optional<State> parent;
+  std::string action;
+};
+
+bool IsValid(State state, int cap_a, int cap_b) {
+  return 0 <= state.a && state.a <= cap_a && 0 <= state.b && state.b <= cap_b;
+}
+
+int main() {
+  const int cap_a = 3;
+  const int cap_b = 5;
+  std::map<State, ParentRecord> discovered;  // visited set + parent + action
+  std::queue<State> frontier;
+  discovered.emplace(State{0, 0}, ParentRecord{std::nullopt, "start"});
+  frontier.push({0, 0});
+  int generated = 0;
+  int repeated = 0;
+  while (!frontier.empty()) {
+    const State current = frontier.front();
+    frontier.pop();
+    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
+      ++generated;
+      if (!IsValid(transition.state, cap_a, cap_b)) {
+        std::cout << "invariant broken by " << transition.action << '\n';
+        return 1;
+      }
+      if (discovered
+              .emplace(transition.state,
+                       ParentRecord{current, transition.action})
+              .second) {
+        frontier.push(transition.state);
+      } else {
+        ++repeated;
+      }
+    }
+  }
+  std::cout << "reachable states = " << discovered.size()
+            << ", successors generated = " << generated
+            << ", rejected as repeats = " << repeated << '\n';
+}
 ```
+
+Output:
+
+```text
+reachable states = 16, successors generated = 96, rejected as repeats = 81
+```
+
+Only 16 of the 96 generated successors are new states; the other 81 are
+repeats that the map rejects (the start state is discovered before the loop).
+Every generated state passed the invariant check.
 
 The `discovered` map from the previous section is also the visited set: a state
 is seen exactly when it has an entry. A plain `std::map<State, State>` of

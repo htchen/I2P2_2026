@@ -21,14 +21,14 @@ Every fenced example in the Week 15 note is accounted for below.
 
 | Source example | Relationship | Companion treatment |
 |---|---|---|
-| `RiverState`, `BankIsSafe`, `IsLegal` | Direct algorithm | Frozen ordered dataclass and the same two-bank check |
+| `RiverState`, `BankIsSafe`, `IsLegal`, and the crossing-count BFS | Direct algorithm | Frozen ordered dataclass, the same two-bank check, and `solve_river` |
 | Bridge and Torch plans table | Direct algorithm | Same arithmetic; `min_crossing_time` returns 17 |
 | Dijkstra loop with `priority_queue` | Direct algorithm, different container | `heapq` is already a min-heap; stale entries are skipped the same way |
 | Priority-queue trace | Direct algorithm | `shortest_cost` returns 6 on the same graph |
-| `TorchState` bitmask encoding | Direct algorithm | Python integers hold the same bits |
-| Structured bindings and the copy/reference trace | Closest model | Tuple unpacking binds names to the same objects; there is no copy-or-reference choice |
+| `TorchState` bitmask encoding and key printout | Direct algorithm | Python integers hold the same bits; `0b0011 \| 1 << 4 == 19` |
+| `Divide`, map-loop bindings, and the copy/reference trace | Closest model | Tuple unpacking and `dict.items()` bind names to the same objects; there is no copy-or-reference choice |
 | `if` with an initializer | Closest model | The walrus operator `:=`, but its name outlives the `if` |
-| `Event` variant and `Overloaded` visitor | Closest model | Dataclasses plus `match`; a missing case is found only at run time |
+| `Event` variant with `index`, `get`, `get_if`, and the `Overloaded` visitor | Closest model | Dataclasses plus `isinstance` or `match`; a missing case is found only at run time |
 | Fold expressions | Closest model | `all()`, `sum()`, and `functools.reduce` over a tuple of arguments |
 | `accumulate`, `reduce`, `transform_reduce` | Closest model | `functools.reduce` is left-to-right like `accumulate`; `sum` with a generator is a dot product |
 | Run-length encoding | Direct algorithm | `itertools.groupby` |

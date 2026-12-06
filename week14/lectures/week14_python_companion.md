@@ -35,7 +35,7 @@ Every fenced example in the Week 14 note is accounted for below.
 | Water Jugs `Successors` | Direct algorithm | Generate the same six transitions and test every result |
 | `Action`, `Step`, and `map<State, Step>` | Closest model | Use `Enum`, a frozen dataclass, and `dict[State, Step]` |
 | Jug-state bounds invariant | Direct | Validate both amounts against their capacities |
-| Parent map and BFS frontier declarations | Direct idea, different container | Use a dictionary plus `deque` |
+| Parent map, BFS frontier, and reachable-state count | Direct idea, different container | Use a dictionary plus `deque`; `len(discovered)` is 16 for capacities `(3, 5)` |
 
 ## Adjacency lists
 

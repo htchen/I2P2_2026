@@ -89,6 +89,20 @@ The core-live activities total about 19 minutes in Hour 1, 19 minutes in Hour
 2, and 19 minutes in Hour 3. The remaining time is for explanation, live
 coding, questions, transitions, and a short break.
 
+Every C++ block in this note is a complete program with its own headers and
+`main`, so you can copy any one into a file and compile it. Definitions such as
+`TorchState`, `Event`, and `IsPrime` are therefore repeated; read the
+repetition as the price of a block you can run. Where practical, each `main`
+uses an input different from the next **Try it now**, so the prediction still
+has to be made by hand.
+Four blocks need more than the C++17 command: Hour 3's range, concept, and
+format programs need `-std=c++20`, the C++23 preview needs a C++23 library, the
+OpenMP program needs `-fopenmp` to run in parallel, and the pybind11 module has
+no `main` because Python calls it. One block deliberately does not compile (the
+`if`-initializer scope error), and its solution quotes the diagnostic. The
+same material, assembled once, is [`examples.cpp`](examples.cpp) and
+[`examples_cpp20.cpp`](examples_cpp20.cpp).
+
 ---
 
 ## Hour 1 — From breadth-first to weighted search
@@ -119,11 +133,31 @@ c_right, boat}`. The right-bank counts are derivable, so this version stores
 only what is independent and validates the rest:
 
 ```cpp
+#include <iostream>
+#include <map>
+#include <queue>
+#include <vector>
+
+struct RiverPuzzle {
+  int missionaries;
+  int cannibals;
+  int boat_capacity;
+};
+
 struct RiverState {
   int missionaries_left;
   int cannibals_left;
   bool boat_left;
-  // operator< orders by the three fields, as Week 14 ordered jug states
+
+  bool operator<(const RiverState& other) const {
+    if (missionaries_left != other.missionaries_left) {
+      return missionaries_left < other.missionaries_left;
+    }
+    if (cannibals_left != other.cannibals_left) {
+      return cannibals_left < other.cannibals_left;
+    }
+    return boat_left < other.boat_left;
+  }
 };
 
 bool BankIsSafe(int missionaries, int cannibals) {
@@ -137,13 +171,68 @@ bool IsLegal(const RiverPuzzle& puzzle, const RiverState& state) {
          c <= puzzle.cannibals && BankIsSafe(m, c) &&
          BankIsSafe(puzzle.missionaries - m, puzzle.cannibals - c);
 }
+
+std::vector<RiverState> RiverSuccessors(const RiverPuzzle& puzzle,
+                                        const RiverState& state) {
+  std::vector<RiverState> result;
+  const int direction =
+      state.boat_left ? -1 : +1;  // people leave the boat bank
+  for (int m = 0; m <= puzzle.boat_capacity; ++m) {
+    for (int c = 0; m + c <= puzzle.boat_capacity; ++c) {
+      if (m + c == 0) continue;  // the boat cannot cross empty
+      const RiverState next{state.missionaries_left + direction * m,
+                            state.cannibals_left + direction * c,
+                            !state.boat_left};
+      if (IsLegal(puzzle, next)) result.push_back(next);
+    }
+  }
+  return result;
+}
+
+// Returns the fewest crossings, or -1 when the goal is unreachable.
+int FewestCrossings(const RiverPuzzle& puzzle) {
+  const RiverState start{puzzle.missionaries, puzzle.cannibals, true};
+  std::map<RiverState, int> crossings{{start, 0}};  // visited + distance
+  std::queue<RiverState> frontier;
+  frontier.push(start);
+  while (!frontier.empty()) {
+    const RiverState current = frontier.front();
+    frontier.pop();
+    if (current.missionaries_left == 0 && current.cannibals_left == 0) {
+      return crossings[current];
+    }
+    for (const RiverState& next : RiverSuccessors(puzzle, current)) {
+      if (crossings.emplace(next, crossings[current] + 1).second) {
+        frontier.push(next);
+      }
+    }
+  }
+  return -1;
+}
+
+int main() {
+  const RiverPuzzle classic{3, 3, 2};
+  std::cout << "3M 3C, boat 2: " << FewestCrossings(classic) << " crossings\n";
+  std::cout << "4M 4C, boat 2: " << FewestCrossings({4, 4, 2}) << '\n';
+  std::cout << "3M 3C, boat 3: " << FewestCrossings({3, 3, 3})
+            << " crossings\n";
+}
+```
+
+Output:
+
+```text
+3M 3C, boat 2: 11 crossings
+4M 4C, boat 2: -1
+3M 3C, boat 3: 5 crossings
 ```
 
 Successors try every boat load `(m, c)` with `1 <= m + c <= capacity`, move it
 toward the other bank, flip the boat, and keep only legal results. BFS with a
-parent map then returns the fewest crossings. The complete
-[`SolveRiver`](examples.cpp) finds 11 crossings for three of each and reports
-that four of each with a two-person boat has no solution.
+crossing-count map then returns the fewest crossings: 11 for three of each,
+none (`-1`) for four of each with a two-person boat, and only 5 when the boat
+holds three. [`examples.cpp`](examples.cpp) also reconstructs the 11-crossing
+path with a parent map.
 
 Deriving `m_right` from `m_left` removes a whole class of bugs: two stored
 fields can disagree, while one stored field and one computation cannot. This is
@@ -230,28 +319,102 @@ least as much, and nonnegative edges can only add to that cost.
 `top()` the smallest pair, and pairs compare by their first member:
 
 ```cpp
-using Entry = std::pair<int, std::size_t>;  // (elapsed minutes, state key)
-std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> frontier;
+#include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <utility>
+#include <vector>
 
-best[start] = 0;
-frontier.push({0, start});
-while (!frontier.empty()) {
-  const auto [elapsed, key] = frontier.top();
-  frontier.pop();
-  if (elapsed != best[key]) continue;  // stale entry
-  if (key == goal) break;              // goal is final
-  for (const Crossing& crossing : TorchSuccessors(Decode(key, people),
-                                                  minutes)) {
-    const std::size_t next = Encode(crossing.next, people);
-    const int candidate = elapsed + crossing.minutes;
-    if (best[next] == kUnreached || candidate < best[next]) {
-      best[next] = candidate;  // relax: improve, but do not finalize
-      parent[next] = key;
-      frontier.push({candidate, next});
+// Bit i of `far` is 1 when person i has crossed; `torch_far` records the torch.
+struct TorchState {
+  unsigned far;
+  bool torch_far;
+};
+
+std::size_t Encode(TorchState state, std::size_t people) {
+  return state.far | (static_cast<std::size_t>(state.torch_far) << people);
+}
+
+TorchState Decode(std::size_t key, std::size_t people) {
+  return {static_cast<unsigned>(key & ((std::size_t{1} << people) - 1)),
+          ((key >> people) & 1U) != 0};
+}
+
+struct Crossing {
+  TorchState next;
+  int minutes;
+};
+
+// One or two people on the torch side cross together at the slower pace.
+std::vector<Crossing> TorchSuccessors(TorchState state,
+                                      const std::vector<int>& minutes) {
+  std::vector<Crossing> result;
+  const auto on_torch_side = [&](std::size_t person) {
+    return (((state.far >> person) & 1U) != 0) == state.torch_far;
+  };
+  for (std::size_t i = 0; i < minutes.size(); ++i) {
+    if (!on_torch_side(i)) continue;
+    for (std::size_t j = i; j < minutes.size(); ++j) {  // j == i: alone
+      if (!on_torch_side(j)) continue;
+      const unsigned movers = (1U << i) | (1U << j);
+      result.push_back({{state.far ^ movers, !state.torch_far},
+                        std::max(minutes[i], minutes[j])});
     }
   }
+  return result;
+}
+
+int MinCrossingTime(const std::vector<int>& minutes) {
+  const std::size_t people = minutes.size();
+  constexpr int kUnreached = -1;
+  std::vector<int> best(std::size_t{1} << (people + 1), kUnreached);
+  std::vector<std::size_t> parent(best.size());
+  const std::size_t start = Encode({0U, false}, people);
+  const std::size_t goal =
+      Encode({static_cast<unsigned>((1U << people) - 1), true}, people);
+
+  using Entry = std::pair<int, std::size_t>;  // (elapsed minutes, state key)
+  std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> frontier;
+
+  best[start] = 0;
+  parent[start] = start;
+  frontier.push({0, start});
+  while (!frontier.empty()) {
+    const auto [elapsed, key] = frontier.top();
+    frontier.pop();
+    if (elapsed != best[key]) continue;  // stale entry
+    if (key == goal) break;              // goal is final
+    for (const Crossing& crossing :
+         TorchSuccessors(Decode(key, people), minutes)) {
+      const std::size_t next = Encode(crossing.next, people);
+      const int candidate = elapsed + crossing.minutes;
+      if (best[next] == kUnreached || candidate < best[next]) {
+        best[next] = candidate;  // relax: improve, but do not finalize
+        parent[next] = key;
+        frontier.push({candidate, next});
+      }
+    }
+  }
+  return best[goal];
+}
+
+int main() {
+  std::cout << "1 2 5 10 -> " << MinCrossingTime({1, 2, 5, 10}) << '\n';
+  std::cout << "2 4 5 10 -> " << MinCrossingTime({2, 4, 5, 10}) << '\n';
 }
 ```
+
+Output:
+
+```text
+1 2 5 10 -> 17
+2 4 5 10 -> 23
+```
+
+The first instance matches the better plan in the previous table; the second is
+the notebook's instance, which Section 4 returns to.
 
 Compare this with Week 14:
 
@@ -323,15 +486,48 @@ One person is either near or far, so the people on the far side form a set of
 `n` bits. One more bit records where the torch is:
 
 ```cpp
+#include <cstddef>
+#include <iostream>
+
+// Bit i of `far` is 1 when person i has crossed; `torch_far` records the torch.
 struct TorchState {
-  unsigned far;    // bit i is 1 when person i has crossed
+  unsigned far;
   bool torch_far;
 };
 
 std::size_t Encode(TorchState state, std::size_t people) {
   return state.far | (static_cast<std::size_t>(state.torch_far) << people);
 }
+
+TorchState Decode(std::size_t key, std::size_t people) {
+  return {static_cast<unsigned>(key & ((std::size_t{1} << people) - 1)),
+          ((key >> people) & 1U) != 0};
+}
+
+int main() {
+  const std::size_t people = 4;  // A, B, C, D are bits 0..3
+  std::cout << "start key = " << Encode({0b0000U, false}, people) << '\n';
+  std::cout << "A and B crossed = " << Encode({0b0011U, true}, people) << '\n';
+  std::cout << "goal key = " << Encode({0b1111U, true}, people) << '\n';
+  const TorchState decoded = Decode(19, people);
+  std::cout << "key 19: far = " << decoded.far
+            << ", torch far = " << decoded.torch_far << '\n';
+  std::cout << "keys reserved = " << (std::size_t{1} << (people + 1)) << '\n';
+}
 ```
+
+Output:
+
+```text
+start key = 0
+A and B crossed = 19
+goal key = 31
+key 19: far = 3, torch far = 1
+keys reserved = 32
+```
+
+After `A` and `B` cross, bits 0 and 1 are set (`3`) and the torch bit adds
+`16`, giving key `19`.
 
 The key fits in `n + 1` bits, so `best` and `parent` can be vectors of size
 `2^(n+1)` instead of maps. Successors choose one or two people on the torch
@@ -339,7 +535,8 @@ side and flip their bits with `^`. The notebook stored two `vector<int>` banks
 and a direction; the bitmask keeps the same information with one source of
 truth, which is the same reason `RiverState` stores only the left bank.
 
-The complete program prints the optimal schedule:
+[`examples.cpp`](examples.cpp) also records parents and prints the optimal
+schedule:
 
 ```text
 torch total = 17
@@ -427,12 +624,29 @@ A structured binding gives names to the elements of an array, the members of a
 simple struct, or the parts of a `pair` or `tuple`:
 
 ```cpp
+#include <iostream>
+#include <stdexcept>
+
 struct Division {
   int quotient;
   int remainder;
 };
 
-const auto [quotient, remainder] = Divide(14, 3);  // 4 and 2
+Division Divide(int dividend, int divisor) {
+  if (divisor == 0) throw std::invalid_argument{"division by zero"};
+  return {dividend / divisor, dividend % divisor};
+}
+
+int main() {
+  const auto [quotient, remainder] = Divide(14, 3);  // 4 and 2
+  std::cout << "14 / 3 = " << quotient << " r " << remainder << '\n';
+}
+```
+
+Output:
+
+```text
+14 / 3 = 4 r 2
 ```
 
 The declaration first creates one hidden object and then names its parts. The
@@ -451,10 +665,27 @@ Map elements are `pair<const Key, Value>`, so a binding to a map element can
 modify the value but never the key:
 
 ```cpp
-for (auto& [name, score] : scores) {
-  score += 1;   // changes the map
-  // name += "!";  // error: name refers to a const key
+#include <iostream>
+#include <map>
+#include <string>
+
+int main() {
+  std::map<std::string, int> scores{{"Alice", 95}, {"Bob", 80}};
+  for (auto& [name, score] : scores) {
+    score += 1;  // changes the map
+    // name += "!";  // error: name refers to a const key
+  }
+  for (const auto& [name, score] : scores) {
+    std::cout << name << ' ' << score << '\n';
+  }
 }
+```
+
+Output:
+
+```text
+Alice 96
+Bob 81
 ```
 
 #### Try it now [Core live] — copy or reference? (4 minutes)
@@ -462,12 +693,17 @@ for (auto& [name, score] : scores) {
 Predict the output:
 
 ```cpp
-int values[2] = {1, 2};
-auto [x, y] = values;
-auto& [rx, ry] = values;
-x = 10;
-rx = 20;
-std::cout << values[0] << ' ' << values[1] << ' ' << x << ' ' << y << '\n';
+#include <iostream>
+
+int main() {
+  int values[2] = {1, 2};
+  auto [x, y] = values;
+  auto& [rx, ry] = values;
+  x = 10;
+  rx = 20;
+  std::cout << values[0] << ' ' << values[1] << ' ' << x << ' ' << y << '\n';
+  (void)ry;
+}
 ```
 
 <details>
@@ -492,9 +728,22 @@ Terminal output:
 C++17 lets an `if` or `switch` declare a variable whose scope is the statement:
 
 ```cpp
-if (const auto found = scores.find("Bob"); found != scores.end()) {
-  std::cout << found->first << " now has " << found->second << '\n';
+#include <iostream>
+#include <map>
+#include <string>
+
+int main() {
+  const std::map<std::string, int> scores{{"Alice", 96}, {"Bob", 81}};
+  if (const auto found = scores.find("Bob"); found != scores.end()) {
+    std::cout << found->first << " now has " << found->second << '\n';
+  }
 }
+```
+
+Output:
+
+```text
+Bob now has 81
 ```
 
 The iterator exists only while it is meaningful. Before C++17 the same effect
@@ -507,12 +756,19 @@ exactly these three forms.
 Which line fails to compile, and why does the `else` branch compile?
 
 ```cpp
-if (const auto found = scores.find("Eve"); found != scores.end()) {
+#include <iostream>
+#include <map>
+#include <string>
+
+int main() {
+  const std::map<std::string, int> scores{{"Alice", 96}, {"Bob", 81}};
+  if (const auto found = scores.find("Eve"); found != scores.end()) {
+    std::cout << found->second << '\n';
+  } else {
+    std::cout << "missing: " << (found == scores.end()) << '\n';
+  }
   std::cout << found->second << '\n';
-} else {
-  std::cout << "missing: " << (found == scores.end()) << '\n';
 }
-std::cout << found->second << '\n';
 ```
 
 <details>
@@ -534,16 +790,66 @@ Week 13 used virtual functions when the set of types is open. When a game
 event is exactly one of a few known kinds, a `std::variant` stores it by value:
 
 ```cpp
-struct KeyPress { char key; };
-struct MouseClick { int x; int y; };
-struct Tick { double seconds; };
+#include <iostream>
+#include <variant>
+
+struct KeyPress {
+  char key;
+};
+struct MouseClick {
+  int x;
+  int y;
+};
+struct Tick {
+  double seconds;
+};
 using Event = std::variant<KeyPress, MouseClick, Tick>;
+
+int main() {
+  Event event = KeyPress{'w'};  // stores a KeyPress by value
+  std::cout << event.index() << ' ' << std::get<KeyPress>(event).key << '\n';
+  event = MouseClick{3, 4};  // replaces it with a MouseClick
+  std::cout << event.index() << ' ' << std::holds_alternative<MouseClick>(event)
+            << '\n';
+  if (const auto* click = std::get_if<MouseClick>(&event)) {
+    std::cout << click->x + click->y << '\n';
+  }
+}
 ```
+
+Output:
+
+```text
+0 w
+1 1
+7
+```
+
+`index()` reports which alternative is active, `std::get<T>` reads it, and
+`std::get_if<T>` returns a null pointer instead of throwing when another
+alternative is active. Assigning a different alternative destroys the old one.
 
 `std::visit` calls a visitor with whichever alternative is active. The
 notebook's `overloaded` helper merges several lambdas into one visitor:
 
 ```cpp
+#include <iostream>
+#include <string>
+#include <variant>
+#include <vector>
+
+struct KeyPress {
+  char key;
+};
+struct MouseClick {
+  int x;
+  int y;
+};
+struct Tick {
+  double seconds;
+};
+using Event = std::variant<KeyPress, MouseClick, Tick>;
+
 template <class... Ts>
 struct Overloaded : Ts... {
   using Ts::operator()...;
@@ -566,6 +872,20 @@ std::string Describe(const Event& event) {
           }},
       event);
 }
+
+int main() {
+  const std::vector<Event> events{MouseClick{0, 7}, KeyPress{'q'}};
+  for (const Event& event : events) {
+    std::cout << Describe(event) << '\n';
+  }
+}
+```
+
+Output:
+
+```text
+click (0,7)
+key q
 ```
 
 Read the helper one line at a time:
@@ -616,21 +936,46 @@ A template parameter pack `class... Args` accepts any number of arguments. A
 **fold expression** applies one binary operator across the whole pack:
 
 ```cpp
+#include <iostream>
+#include <utility>
+#include <vector>
+
 template <class... Args>
 bool AllOf(Args... args) {
-  return (... && args);      // ((a1 && a2) && a3) ...
+  return (... && args);  // ((a1 && a2) && a3) ...
 }
 
 template <class... Args>
 auto Sum(Args... args) {
-  return (0 + ... + args);   // (((0 + a1) + a2) + a3) ...
+  return (0 + ... + args);  // (((0 + a1) + a2) + a3) ...
 }
 
 template <class T, class... Args>
 void PushBackAll(std::vector<T>& values, Args&&... args) {
   (values.push_back(std::forward<Args>(args)), ...);
 }
+
+int main() {
+  std::vector<int> values;
+  PushBackAll(values, 6, 7, 42, 13);
+  for (const int value : values) {
+    std::cout << value << ' ';
+  }
+  std::cout << '\n'
+            << std::boolalpha << AllOf(true, false) << ' ' << Sum(1, 2, 3)
+            << ' ' << Sum(1, 2.5) << '\n';
+}
 ```
+
+Output:
+
+```text
+6 7 42 13 
+false 6 3.5
+```
+
+`Sum(1, 2.5)` is `3.5` because `0 + 1` is an `int` and adding `2.5` promotes
+the result to `double`, exactly as two ordinary `+` expressions would.
 
 | Form | Name | Expansion |
 |------|------|-----------|
@@ -676,13 +1021,30 @@ right. C++17 adds two algorithms that may regroup and reorder operations, for
 example to run in parallel:
 
 ```cpp
-const std::vector<double> x{1.0, 2.0, 3.0};
-const std::vector<double> y{4.0, 5.0, 6.0};
+#include <functional>
+#include <iostream>
+#include <numeric>
+#include <vector>
 
-std::transform_reduce(x.begin(), x.end(), y.begin(), 0.0);  // 32: dot product
-std::transform_reduce(x.begin(), x.end(), 0.0, std::plus<>{},
-                      [](double v) { return v * v; });      // 14
-std::reduce(x.begin(), x.end(), 0.0);                       // 6
+int main() {
+  const std::vector<double> x{1.0, 2.0, 3.0};
+  const std::vector<double> y{4.0, 5.0, 6.0};
+
+  std::cout << std::transform_reduce(x.begin(), x.end(), y.begin(), 0.0)
+            << '\n';  // 32: dot product
+  std::cout << std::transform_reduce(x.begin(), x.end(), 0.0, std::plus<>{},
+                                     [](double v) { return v * v; })
+            << '\n';  // 14: sum of squares
+  std::cout << std::reduce(x.begin(), x.end(), 0.0) << '\n';  // 6
+}
+```
+
+Output:
+
+```text
+32
+14
+6
 ```
 
 | Algorithm | Order | Requirement on the operation |
@@ -737,6 +1099,11 @@ The notebook compressed `aaaabbbbbcccc` into `(4,a) (5,b) (4,c)` with
 <summary>Reveal solution</summary>
 
 ```cpp
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
 std::vector<std::pair<char, int>> RunLengthEncode(const std::string& text) {
   std::vector<std::pair<char, int>> runs;
   for (const char symbol : text) {
@@ -749,8 +1116,11 @@ std::vector<std::pair<char, int>> RunLengthEncode(const std::string& text) {
   return runs;
 }
 
-for (const auto& [symbol, count] : RunLengthEncode("aaaabbbbbcccc")) {
-  std::cout << '(' << count << ',' << symbol << ") ";
+int main() {
+  for (const auto& [symbol, count] : RunLengthEncode("aaaabbbbbcccc")) {
+    std::cout << '(' << count << ',' << symbol << ") ";
+  }
+  std::cout << '\n' << RunLengthEncode("").size() << '\n';
 }
 ```
 
@@ -758,6 +1128,7 @@ Terminal output:
 
 ```text
 (4,a) (5,b) (4,c)
+0
 ```
 
 The `runs.empty()` test makes the empty string return no runs instead of
@@ -788,11 +1159,38 @@ A **view** is a lightweight range that computes its elements on demand. The `|`
 operator composes views into a pipeline:
 
 ```cpp
-for (const int prime : std::views::iota(1'000'000) |
-                           std::views::filter(IsPrime) |
-                           std::views::take(5)) {
-  std::cout << ' ' << prime;   // 1000003 1000033 1000037 1000039 1000081
+#include <algorithm>
+#include <iostream>
+#include <ranges>
+#include <vector>
+
+constexpr bool IsPrime(int value) {
+  if (value < 2) return false;
+  for (int divisor = 2; divisor <= value / divisor; ++divisor) {
+    if (value % divisor == 0) return false;
+  }
+  return true;
 }
+
+int main() {
+  for (const int prime : std::views::iota(1'000'000) |
+                             std::views::filter(IsPrime) |
+                             std::views::take(5)) {
+    std::cout << ' ' << prime;
+  }
+  std::cout << '\n';
+
+  std::vector<int> scores{70, 95, 88, 92};
+  std::ranges::sort(scores);  // no begin/end pair needed
+  std::cout << scores.front() << ".." << scores.back() << '\n';
+}
+```
+
+Output:
+
+```text
+ 1000003 1000033 1000037 1000039 1000081
+70..95
 ```
 
 `iota(1'000'000)` is unbounded. The loop still ends because `take(5)` stops
@@ -802,16 +1200,32 @@ stored in an intermediate vector.
 Pipelines can be named before they have a source:
 
 ```cpp
-const auto twice_square_minus_one =
-    std::views::transform([](int n) { return 2 * n * n - 1; }) |
-    std::views::filter(IsPrime);
-for (const int value : std::vector<int>{17, 5, 41} | twice_square_minus_one) {
-  std::cout << value << ' ';
+#include <iostream>
+#include <ranges>
+#include <vector>
+
+constexpr bool IsPrime(int value) {
+  if (value < 2) return false;
+  for (int divisor = 2; divisor <= value / divisor; ++divisor) {
+    if (value % divisor == 0) return false;
+  }
+  return true;
+}
+
+int main() {
+  const auto twice_square_minus_one =
+      std::views::transform([](int n) { return 2 * n * n - 1; }) |
+      std::views::filter(IsPrime);
+  for (const int value : std::vector<int>{17, 5, 41} | twice_square_minus_one) {
+    std::cout << value << ' ';
+  }
+  std::cout << '\n';
 }
 ```
 
-Range algorithms also accept a whole container: `std::ranges::sort(scores)`
-replaces `std::sort(scores.begin(), scores.end())`.
+The output is the subject of the next **Try it now**. Range algorithms also
+accept a whole container: `std::ranges::sort(scores)`, used in the previous
+program, replaces `std::sort(scores.begin(), scores.end())`.
 
 A view **refers** to its source; it does not own it. The Week 11 invalidation
 rules and the Week 12 lifetime rules therefore still apply: a view over a
@@ -846,6 +1260,11 @@ A Week 11 template accepted any type and failed deep inside its body when an
 operation was missing. A **concept** states the requirement in the signature:
 
 ```cpp
+#include <concepts>
+#include <iostream>
+#include <string>
+#include <vector>
+
 template <class T>
 concept Addable = requires(const T& a, const T& b) {
   { a + b } -> std::convertible_to<T>;
@@ -858,16 +1277,61 @@ T SumAll(const std::vector<T>& values, T initial) {
   }
   return initial;
 }
+
+int main() {
+  std::cout << SumAll<int>({1, 2, 3}, 0) << ' '
+            << SumAll<std::string>({"con", "cept"}, "") << '\n';
+}
+```
+
+Output:
+
+```text
+6 concept
 ```
 
 A `requires` expression lists expressions that must compile, optionally with a
 constraint on their result type. Concepts can be tested directly:
 
 ```cpp
+#include <concepts>
+#include <iostream>
+#include <string>
+
+template <class T>
+concept Addable = requires(const T& a, const T& b) {
+  { a + b } -> std::convertible_to<T>;
+};
+
+struct Money {
+  long long cents;
+  Money operator+(const Money& other) const {
+    return {cents + other.cents};
+  }
+};
+
+struct Point {
+  int x;
+  int y;
+};  // no operator+
+
 static_assert(Addable<int>);
 static_assert(Addable<std::string>);
-static_assert(!Addable<Point>);   // Point has no operator+
+static_assert(!Addable<Point>);  // Point has no operator+
+
+int main() {
+  std::cout << std::boolalpha << Addable<double> << '\n';
+}
 ```
+
+Output:
+
+```text
+true
+```
+
+The program prints `Addable<double>`; the three `static_assert` lines produce no
+output because they hold.
 
 Calling `SumAll<Point>` now fails at the call with a diagnostic such as
 `constraints not satisfied` and a note that `a + b` is invalid, rather than with
@@ -900,7 +1364,20 @@ format string is checked against the argument types at compile time, unlike
 `printf`:
 
 ```cpp
-std::format("{:>6.2f}|", 3.14159)   // "  3.14|"
+#include <format>
+#include <iostream>
+
+int main() {
+  std::cout << std::format("{:>6.2f}|", 3.14159) << '\n';  // "  3.14|"
+  std::cout << std::format("{} + {} = {}", 2, 3, 2 + 3) << '\n';
+}
+```
+
+Output:
+
+```text
+  3.14|
+2 + 3 = 5
 ```
 
 A user-defined type becomes formattable by specializing `std::formatter`. The
@@ -908,6 +1385,14 @@ A user-defined type becomes formattable by specializing `std::formatter`. The
 writes the value:
 
 ```cpp
+#include <format>
+#include <iostream>
+
+struct Point {
+  int x;
+  int y;
+};
+
 template <>
 struct std::formatter<Point> {
   bool json = false;
@@ -929,10 +1414,21 @@ struct std::formatter<Point> {
       return std::format_to(context.out(), R"({{"x": {}, "y": {}}})", point.x,
                             point.y);
     }
-    return std::format_to(context.out(), "Point(x={}, y={})", point.x,
-                          point.y);
+    return std::format_to(context.out(), "Point(x={}, y={})", point.x, point.y);
   }
 };
+
+int main() {
+  std::cout << std::format("[{}]", Point{-1, 2}) << '\n';
+  std::cout << std::format("[{:j}]", Point{0, 0}) << '\n';
+}
+```
+
+Output:
+
+```text
+[Point(x=-1, y=2)]
+[{"x": 0, "y": 0}]
 ```
 
 Doubled braces `{{` and `}}` print literal braces. Rejecting an unknown
@@ -968,7 +1464,8 @@ The 2025 Week 15 notebook used **pybind11** to compile C++ functions into a
 Python module. The pattern is common in scientific and machine-learning
 libraries: Python organizes the work and C++ runs the tight loop.
 
-Complete program, saved as `fastmath.cpp`:
+Complete extension module, saved as `fastmath.cpp`. It has no `main`: Python
+loads the compiled module and calls its functions.
 
 ```cpp
 #include <pybind11/pybind11.h>
@@ -1059,11 +1556,26 @@ The notebook computed a Frobenius norm, the square root of a sum of squares,
 with **OpenMP**. One pragma asks the compiler to split the loop among threads:
 
 ```cpp
-std::int64_t sum_of_squares = 0;
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+int main() {
+  const std::vector<std::int64_t> values(1'000'000, 3);
+  std::int64_t sum_of_squares = 0;
 #pragma omp parallel for reduction(+ : sum_of_squares)
-for (std::size_t i = 0; i < values.size(); ++i) {
-  sum_of_squares += values[i] * values[i];
+  for (std::size_t i = 0; i < values.size(); ++i) {
+    sum_of_squares += values[i] * values[i];
+  }
+  std::cout << sum_of_squares << '\n';
 }
+```
+
+Output:
+
+```text
+9000000
 ```
 
 Without `reduction`, every thread would read and write the same
