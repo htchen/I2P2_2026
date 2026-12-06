@@ -87,9 +87,12 @@ for source in week0[1-7]/lectures/examples.c; do
     cc -std=c17 -Wall -Wextra -Wpedantic "$source" -o /tmp/i2p2-example
 done
 
-for source in week0[89]/lectures/examples.cpp week1[1-4]/lectures/examples.cpp; do
+for source in week0[89]/lectures/examples.cpp week1[1-5]/lectures/examples.cpp; do
     c++ -std=c++17 -Wall -Wextra -Wpedantic "$source" -o /tmp/i2p2-example
 done
+
+c++ -std=c++20 -Wall -Wextra -Wpedantic week15/lectures/examples_cpp20.cpp \
+    -o /tmp/i2p2-example
 
 for source in week*/lectures/python_examples.py; do
     python3 "$source"

@@ -57,7 +57,7 @@ to preserve every previous topic.
   lecture.
 - The final project demo will be scheduled during Week 16 on a date to be
   announced.
-- The course will have 13 lecture notes.
+- The course will have 14 lecture notes.
 - Students are assumed to have completed a 16-week introduction to programming
   in Python.
 - Weeks 1–3 will be a C crash course taught by contrasting C with Python.
@@ -120,9 +120,9 @@ By the end of the course, students should be able to:
 ## 5. Fall 2026 16-Week Schedule
 
 The following is the Fall 2026 calendar. Lecture notes are assigned in
-Weeks 1–9 and 11–14. Week 10 is scheduled for the midterm project
-demo, Week 15 reuses existing notes for integration and review, and Week 16 is
-reserved for the final project demo.
+Weeks 1–9 and 11–15. Week 10 is scheduled for the midterm project
+demo, the Week 15 Thursday lab is reserved for final-project integration, and
+Week 16 is reserved for the final project demo.
 
 | Week | Tuesday | Tuesday topic | Thursday | Thursday activity |
 |------|---------|---------------|----------|-------------------|
@@ -140,7 +140,7 @@ reserved for the final project demo.
 | 12 | Nov. 24 | Ownership, destructors, copy/move operations, and Rule of Zero/Five | Nov. 26 | Ownership implementation and sanitizer lab |
 | 13 | Dec. 1 | Inheritance, virtual functions, ownership, and composition | Dec. 3 | **Midterm Exam 2**; asynchronous polymorphism checkpoint |
 | 14 | Dec. 8 | Graph and state-space search using modern C++ | Dec. 10 | Testable game logic, FSM, or search extension |
-| 15 | Dec. 15 | Integration, review, and final-project clinic | Dec. 17 | Final-project lab |
+| 15 | Dec. 15 | Weighted search, expressive C++17, and C++ beyond the course | Dec. 17 | Final-project integration lab |
 | 16 | — | **Final project demo (date TBD)** | — | No scheduled Thursday meeting |
 
 The lecture files now follow this dependency order. Four deliberate bridges
@@ -266,14 +266,15 @@ The following scopes are aligned with the scheduled assessments.
 - Advanced compiler construction
 - Template metaprogramming
 - C++ modules, parallel algorithms, advanced ranges, and advanced concepts
-- Python/C++ interoperability
-- CUDA
+  beyond the Week 15 reading-level preview
+- Python/C++ interoperability and CUDA beyond the Week 15 demonstrations
 
 The small `std::optional` result model is part of the core because graph search
 uses it in the Week 14 lecture notes. Other selected C++17 features, such as
 structured bindings and `std::variant`, may be introduced inside relevant
-examples. C++20 comparisons remain enrichment and should not displace the
-ownership, classes, and STL core.
+examples; the Week 15 lecture notes then explain them explicitly. C++20 and
+C++23 material in Week 15 is a labelled preview compiled separately from the
+C++17 core and should not displace the ownership, classes, and STL core.
 
 ## 9. Lecture-Note Format
 
@@ -296,7 +297,7 @@ lifetime, linked structures, trees, and copy/move behavior.
 
 ### Python contrast companions
 
-Each of the 13 lecture weeks adds a separate Python companion rather than
+Each of the 14 lecture weeks adds a separate Python companion rather than
 expanding the already full three-hour lecture note. Each companion accounts for
 every fenced C/C++ example and labels the relationship as direct, a closest
 Python model, or not faithfully translatable. The explanation must name missing

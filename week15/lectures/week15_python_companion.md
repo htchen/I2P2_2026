@@ -1,0 +1,188 @@
+# Python Contrast Companion for Week 15
+
+Read this companion beside the [Week 15 lecture notes](week15_lecture.md).
+Dijkstra's algorithm, state encoding, and run-length encoding transfer
+directly to Python. Structured bindings, variant visitors, fold expressions,
+ranges, concepts, and formatters have close Python relatives, but Python checks
+most of those contracts at run time rather than at compile time. The runnable
+[`python_examples.py`](python_examples.py) tests every translation below.
+
+## Relationship labels
+
+- **Direct algorithm:** the state, invariant, and complexity transfer closely.
+- **Closest Python model:** the design intent survives, but a C++ compile-time
+  guarantee becomes a run-time check or a convention.
+- **No faithful translation:** the C++ mechanism controls copying, threads, or
+  binary layout in a way Python code does not express.
+
+## Coverage map
+
+Every fenced example in the Week 15 note is accounted for below.
+
+| Source example | Relationship | Companion treatment |
+|---|---|---|
+| `RiverState`, `BankIsSafe`, `IsLegal` | Direct algorithm | Frozen ordered dataclass and the same two-bank check |
+| Bridge and Torch plans table | Direct algorithm | Same arithmetic; `min_crossing_time` returns 17 |
+| Dijkstra loop with `priority_queue` | Direct algorithm, different container | `heapq` is already a min-heap; stale entries are skipped the same way |
+| Priority-queue trace | Direct algorithm | `shortest_cost` returns 6 on the same graph |
+| `TorchState` bitmask encoding | Direct algorithm | Python integers hold the same bits |
+| Structured bindings and the copy/reference trace | Closest model | Tuple unpacking binds names to the same objects; there is no copy-or-reference choice |
+| `if` with an initializer | Closest model | The walrus operator `:=`, but its name outlives the `if` |
+| `Event` variant and `Overloaded` visitor | Closest model | Dataclasses plus `match`; a missing case is found only at run time |
+| Fold expressions | Closest model | `all()`, `sum()`, and `functools.reduce` over a tuple of arguments |
+| `accumulate`, `reduce`, `transform_reduce` | Closest model | `functools.reduce` is left-to-right like `accumulate`; `sum` with a generator is a dot product |
+| Run-length encoding | Direct algorithm | `itertools.groupby` |
+| Ranges pipelines | Closest model | Generators, `filter`, and `itertools.islice` are lazy in the same way |
+| `Addable` concept | Closest model | `typing.Protocol` documents the requirement; only a type checker enforces it |
+| `std::formatter<Point>` | Closest model | `__format__` receives the same format specifier text |
+| C++23 preview program | Closest model | Python functions can always recurse by name; `zip` and `enumerate` are built in |
+| pybind11 module and build command | No faithful translation | Explained below; the Python side is ordinary function calls |
+| OpenMP reduction | No faithful translation | Explained below; CPython threads do not run Python bytecode in parallel |
+
+## Dijkstra with `heapq`
+
+`heapq` keeps the smallest item at index 0, so no `std::greater` is needed.
+Tuples compare element by element, so `(cost, vertex)` orders by cost first,
+exactly like `std::pair`.
+
+```python
+def shortest_cost(graph, start, goal):
+    best = {start: 0}
+    frontier = [(0, start)]
+    while frontier:
+        cost, vertex = heapq.heappop(frontier)
+        if cost != best[vertex]:
+            continue  # stale entry
+        if vertex == goal:
+            return cost
+        for neighbor, weight in graph[vertex]:
+            candidate = cost + weight
+            if neighbor not in best or candidate < best[neighbor]:
+                best[neighbor] = candidate
+                heapq.heappush(frontier, (candidate, neighbor))
+    return None
+```
+
+`heapq` has no decrease-key operation either, so lazy deletion carries over
+unchanged. Returning `None` plays the role of the starter's `-1` or of
+`std::optional`.
+
+## Unpacking is binding, not copying
+
+C++ chooses between `auto [x, y]` (copy) and `auto& [x, y]` (reference).
+Python unpacking always binds new names to the *same* objects:
+
+```python
+values = [1, 2]
+x, y = values
+x = 10          # rebinds x; the list is unchanged
+```
+
+Rebinding a name never changes the list, and integers are immutable, so the
+C++ output `20 2 10 2` has no direct Python equivalent. To change an element,
+assign through the container: `values[0] = 20`.
+
+The walrus operator resembles an `if` initializer:
+
+```python
+if (found := scores.get("Bob")) is not None:
+    print(found)
+```
+
+Unlike the C++17 form, `found` remains visible after the `if` statement.
+
+## Variant visitors and `match`
+
+A closed set of event types maps to dataclasses and a structural `match`:
+
+```python
+def describe(event: Event) -> str:
+    match event:
+        case KeyPress(key=key):
+            return f"key {key}"
+        case MouseClick(x=x, y=y):
+            return f"click ({x},{y})"
+        case Tick(seconds=seconds):
+            return f"tick {int(seconds * 1000)} ms"
+    raise TypeError(f"unhandled event {event!r}")
+```
+
+Adding a `Quit` class does not stop the program from starting. The final
+`raise` is the run-time replacement for the C++ compile-time error. A static
+type checker can report the missing case if the union is annotated, but the
+interpreter does not.
+
+## Folds and reductions
+
+| C++ | Python |
+|---|---|
+| `(... && args)` | `all(args)`; `all(())` is `True` |
+| `(0 + ... + args)` | `sum(args)`; `sum(())` is `0` |
+| `std::accumulate(..., 0, std::minus<>{})` | `functools.reduce(operator.sub, values, 0)` gives `-6` |
+| `std::transform_reduce(x, y, 0.0)` | `sum(a * b for a, b in zip(x, y))` gives `32.0` |
+
+`functools.reduce` is strictly left to right, like `accumulate`. Python has no
+built-in equivalent of the reordering permission that `std::reduce` grants.
+
+## Lazy pipelines and protocols
+
+Generators and iterator tools are lazy, so this stops after five primes even
+though `itertools.count` is infinite:
+
+```python
+primes = filter(is_prime, itertools.count(1_000_000))
+first_five = list(itertools.islice(primes, 5))
+```
+
+Like a C++ view, a generator refers to its source and can be consumed only
+once.
+
+A `typing.Protocol` describes the same requirement as the `Addable` concept:
+
+```python
+class SupportsAdd(Protocol):
+    def __add__(self, other: SupportsAdd) -> SupportsAdd: ...
+```
+
+The interpreter ignores it; only a static type checker such as mypy reports a
+type that lacks `__add__`. C++ rejects the call during compilation.
+
+## `__format__` and `std::formatter`
+
+Python passes the text after `:` to `__format__`, just as C++ passes it to
+`parse`:
+
+```python
+def __format__(self, spec: str) -> str:
+    if spec:
+        raise ValueError(f"unknown Money format {spec!r}")
+    sign = "-" if self.cents < 0 else ""
+    return f"{sign}${abs(self.cents) // 100}.{abs(self.cents) % 100:02}"
+```
+
+An unknown specifier raises at run time, while the C++ version is rejected when
+the format string is a literal.
+
+## Where there is no faithful translation
+
+- **pybind11:** the C++ side defines functions and the Python side simply calls
+  them. The lecture's copying questions only arise at the C++ boundary: a
+  Python list is converted into a new `std::vector`. Pure Python code never
+  makes that choice.
+- **OpenMP:** `#pragma omp parallel for reduction` runs C++ loop iterations on
+  several threads with private partial sums. In the default CPython build,
+  threads do not execute Python bytecode in parallel, so the speedup comes from libraries such as
+  NumPy or from separate processes, each with its own memory. A data race on a
+  shared C++ integer is undefined behavior; Python's equivalent risk is a lost
+  update between processes or threads, which is a logic error rather than
+  undefined behavior.
+
+## What should transfer back to C++
+
+- Write the state, successors, goal test, and cost model before choosing BFS or
+  Dijkstra.
+- Treat a missing `match` case as a reason to prefer `std::variant`, where the
+  compiler finds it.
+- Prefer the binary fold or an explicit initial value whenever an empty input
+  is possible.
+- Remember that both generators and views refer to data they do not own.

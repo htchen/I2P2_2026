@@ -50,10 +50,11 @@ decomposition, or naming has been revised for this course.
 
 ## Python contrast companions
 
-All 13 lecture weeks use a student-facing Python companion format. Together the
+All 14 lecture weeks use a student-facing Python companion format. Together the
 companions cover direct algorithmic translation, C pointers and manual lifetime
 with no faithful equivalent, the C-to-C++ transition, C++ copy/move ownership
-semantics, generic programming, polymorphism, and graph search.
+semantics, generic programming, polymorphism, graph search, and weighted search
+with modern C++ vocabulary.
 
 Each companion inventories every fenced example in its source lecture and uses
 one of three treatments:
@@ -84,22 +85,24 @@ fenced example changes in its source lecture.
 | Week 12 — Ownership, Copying, Moving, and Rule of Zero | `程式設計二/Classes II` | `Week08.ipynb`, `Week10.ipynb` | Retains the educational `IntVec` representation and copy/move lifetime trace, repairs incomplete operations, and contrasts the result with a Rule-of-Zero `vector` owner. |
 | Week 13 — Inheritance and Runtime Polymorphism | derived-class section of `程式設計二/Classes III` | polymorphism section of `Week07.ipynb`; `std::variant` in `Week14.ipynb` | Retains the notebook `Shape` hierarchy and heterogeneous traversal, adding `override` diagnostics, virtual destruction, explicit ownership, Composite, and composition/strategy. |
 | Week 14 — Graphs and State-Space Search | `week 13 找路徑`, `week 14 Water Jugs Problem`, `week 16 Missionary and Torch` | graph/search material in `Week11.ipynb`, `Week12.ipynb`, `Week13.ipynb` | Retains geometric connected components, queue-based shortest paths, and Water Jugs successor generation while separating graph model, search policy, and path explanation. |
+| Week 15 — Weighted Search, Expressive C++17, and C++ Beyond the Course | `week 16 Missionary and Torch` | missionaries and Bridge and Torch in `Week13.ipynb`; C++17/20 features in `Week14.ipynb`; pybind11, OpenMP, CUDA, and C++23 in `Week15.ipynb` | Retains the missionaries BFS and the torch times `1, 2, 5, 10` and `2, 4, 5, 10`, rewriting the notebook's negated-cost max-heap as a `std::greater` min-heap with lazy deletion and a bitmask state. Keeps the notebook's structured-binding, `if`-initializer, `overloaded` visitor, fold, `transform_reduce`, range, concept, and formatter examples with repaired contracts; replaces the O(n²) `accumulate`-built vectors with linear algorithms; and presents Python bindings, OpenMP, CUDA, and C++23 as verified previews. |
 
 ## Material retained for later use
 
-The following source topics are useful but do not fit the 13-note core:
+The following source topics are useful but do not fit the 14-note core:
 
 - advanced C library exercises, file processing, bit operations, unions, stacks,
   queues, and doubly linked lists;
 - architecture-specific x86 syntax, historical 32-bit calling-convention
   details, and assembly implementation details beyond the conceptual bridges
   needed for the midterm compiler's simulated target;
-- C++20 ranges, concepts, modules, parallel algorithms, and advanced `optional`
-  or `variant` details from `Week14.ipynb` beyond the optional comparison in the
-  Week 13 lecture notes;
-- Python/C++ interoperability, CUDA, and later-language previews from
-  `Week15.ipynb`;
-- extended Josephus variants and the Ninety-Nine Problems collection.
+- C++20 modules, coroutines, parallel algorithms, and advanced ranges,
+  concepts, `optional`, or `variant` details from `Week14.ipynb` beyond the
+  Week 15 reading-level preview;
+- NumPy buffer bindings, the Sobel filter, and a runnable CUDA kernel from
+  `Week15.ipynb`, which need packages or hardware beyond the course toolchain;
+- extended Josephus variants and the Ninety-Nine Problems collection beyond the
+  Week 15 run-length and palindrome examples.
 
 These are candidates for labs, project extensions, optional readings, and
 post-course enrichment rather than required Tuesday lectures.

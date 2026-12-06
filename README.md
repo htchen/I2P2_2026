@@ -41,7 +41,7 @@ to C++ references, RAII, classes, templates, the standard library, value
 semantics and ownership, polymorphism, and problem solving in a multi-file C++
 codebase.
 
-Each of the 13 lecture weeks also includes a **Python contrast companion**. Each
+Each of the 14 lecture weeks also includes a **Python contrast companion**. Each
 companion maps every C/C++ example to a direct Python translation, a closest
 Python model, or an explanation of why no faithful translation exists. These
 companions use students' prior knowledge as a bridge; they do not replace the
@@ -185,7 +185,7 @@ incorrect or unsuitable, and repaired.
 
 ## Three-Hour Lecture Pattern
 
-Each regular Tuesday lecture is a three-hour session. The 13 lecture notes are
+Each regular Tuesday lecture is a three-hour session. The 14 lecture notes are
 organized explicitly as Hour 1, Hour 2, and Hour 3 rather than as a loose topic
 list. Every note includes a **Three-hour plan** table that states each hour's
 main question and the concrete work students should produce during that hour.
@@ -228,7 +228,7 @@ before Midterm 2. The quiz dates are October 8 and November 19, respectively.
 
 ## Weekly Schedule
 
-Lecture notes are assigned in Weeks 1–9 and 11–14; Week 10 is reserved for the
+Lecture notes are assigned in Weeks 1–9 and 11–15; Week 10 is reserved for the
 midterm project demo.
 
 | Week | Tuesday | Tuesday topic or event | Thursday | Lab or exam |
@@ -247,7 +247,7 @@ midterm project demo.
 | [12](week12/) | Nov. 24 | Ownership, destructors, copy/move operations, and Rule of Zero/Five | Nov. 26 | Lab |
 | [13](week13/) | Dec. 1 | Inheritance, virtual functions, ownership, and composition | Dec. 3 | **Midterm Exam 2** |
 | [14](week14/) | Dec. 8 | Graph and state-space search using modern C++ | Dec. 10 | Lab |
-| [15](week15/) | Dec. 15 | Integration, review, and final project clinic | Dec. 17 | Lab |
+| [15](week15/) | Dec. 15 | Weighted search, expressive C++17, and C++ beyond the course | Dec. 17 | Final-project integration lab |
 | [16](week16/) | — | **Final project demo (date TBD)** | — | — |
 
 The Midterm 1 scope is lecture material from Weeks 1–6, so material
@@ -258,7 +258,8 @@ boundary searches, `optional`, invalidation, complexity, ownership, and
 copy/move semantics. Material first presented in the Week 13 lecture notes on
 December 1 is excluded from the December 3 exam. This keeps each exam causally
 downstream of its tested instruction rather than assessing a topic after only
-two days.
+two days. No exam follows the Week 15 lecture notes; their material supports
+the final project and is not separately assessed.
 
 ## Midterm Project: C Expression Compiler
 
@@ -328,7 +329,7 @@ understanding rather than the number of visible features.
 The template is introduced in the Week 8 Thursday meeting. Subsequent labs
 trace the event/update/draw lifecycle, add a small cross-file component, audit
 container mutation, map ownership, and deliver one thin vertical slice before
-the Week 15 integration clinic. Allegro-specific setup and codebase navigation
+the Week 15 integration lab. Allegro-specific setup and codebase navigation
 belong primarily in the labs; Tuesday notes retain transferable C++ concepts
 and include short project connections.
 
@@ -445,9 +446,9 @@ project milestone, verification requirements, and a concrete submission
 artifact. Exam weeks use asynchronous checkpoints instead of pretending that a
 Thursday lab is available.
 
-The 13 lecture notes are placed in Weeks 1–9 and 11–14. Weeks 10, 15, and 16 are
-reserved for the midterm project demo, integration/review, and final project
-demo.
+The 14 lecture notes are placed in Weeks 1–9 and 11–15. Week 10 is reserved for
+the midterm project demo, the Week 15 Thursday lab for final-project
+integration, and Week 16 for the final project demo.
 
 ## Items to Finalize
 

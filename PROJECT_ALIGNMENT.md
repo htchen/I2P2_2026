@@ -53,7 +53,7 @@ integration, not onboarding.
 | 12 | Copy/move, Rule of Zero, smart pointers | Map one raw-owning collection or resource boundary and implement one bounded improvement | Ownership map, tests, and sanitizer evidence |
 | 13 | Inheritance, polymorphic ownership, composition | Midterm 2; asynchronously design one polymorphic or composed vertical slice | Design map and test plan; no Thursday lab |
 | 14 | Graph/state-space search and test boundaries | Implement the approved vertical slice, testable FSM, game rule, or search/pathfinding extension | Working slice, automated logic tests, and manual graphics plan |
-| 15 | Integration and review | Failure handling, regression pass, feature freeze, demo rehearsal | Release checklist, known-limitations list, rehearsal change |
+| 15 | Weighted search, C++17 vocabulary, and a C++20 preview | Failure handling, regression pass, feature freeze, demo rehearsal; optional weighted-pathfinding or `variant` refactor only before freeze | Release checklist, known-limitations list, rehearsal change |
 | 16 | Final project demo (date TBD) | Individual explanation and AI-free modification | Final release and demonstration |
 
 Allegro API details, environment setup, asset paths, and template-specific call

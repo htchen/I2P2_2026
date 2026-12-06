@@ -19,17 +19,21 @@ build directories.
 
 ## Build, Test, and Development Commands
 
-Use C17 for Weeks 1–7 examples and C++17 for Weeks 8–14 examples. Validate them
-from the repository root:
+Use C17 for Weeks 1–7 examples and C++17 for Weeks 8–15 examples. Week 15 adds
+one explicitly labelled C++20 file, `examples_cpp20.cpp`, and a C++20 starter.
+Validate them from the repository root:
 
 ```sh
 for source in week0[1-7]/lectures/examples.c; do
     cc -std=c17 -Wall -Wextra -Wpedantic "$source" -o /tmp/i2p2-example
 done
 
-for source in week0[89]/lectures/examples.cpp week1[1-4]/lectures/examples.cpp; do
+for source in week0[89]/lectures/examples.cpp week1[1-5]/lectures/examples.cpp; do
     c++ -std=c++17 -Wall -Wextra -Wpedantic "$source" -o /tmp/i2p2-example
 done
+
+c++ -std=c++20 -Wall -Wextra -Wpedantic week15/lectures/examples_cpp20.cpp \
+    -o /tmp/i2p2-example
 
 for source in week*/lectures/python_examples.py; do
     python3 "$source"
@@ -56,7 +60,7 @@ functions use `MixedCase`; property accessors may follow the property spelling.
 Types use `PascalCase`. C macros use `UPPER_SNAKE_CASE`, while C++ named
 compile-time or namespace/class-scope constants use `kPascalCase`. Keep headers
 self-contained and preserve strict C17 syntax in Weeks 1–7 and C++17 syntax in
-Weeks 8–14.
+Weeks 8–15, except for Week 15 files and blocks labelled C++20 or C++23.
 
 Use descriptive Markdown headings, CommonMark-compatible lists, and relative
 links within the repository. Refer to notes by week rather than ordinal lecture

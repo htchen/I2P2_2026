@@ -1334,7 +1334,8 @@ cost too early here. This is a counterexample; no terminal output.
 | Maze | cell position | open and in bounds | move to neighbor |
 
 Bridge and Torch has weighted actions, so shortest move count and minimum time
-are different objectives. As a final extension, change Water Jugs from fewest
+are different objectives. The Week 15 lecture notes solve it with Dijkstra's
+algorithm. As a final extension, change Water Jugs from fewest
 moves to least total poured volume and explain why ordinary BFS is insufficient.
 
 ---

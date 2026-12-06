@@ -12,4 +12,4 @@ algorithms, and lambdas begin in Week 11 after the class model is established.
 
 The Thursday meeting releases the final-project template so that students can
 establish a reproducible baseline before the Week 9 event/resource-lifecycle
-lab and long before the Week 15 integration clinic.
+lab and long before the Week 15 integration lab.

@@ -8,7 +8,9 @@ or modify their work without AI assistance.
 ## Part A — AI-free readiness
 
 Complete one short judge-style C++ task from the cumulative course-review set.
-Then, without AI, trace one project object's dynamic dispatch and lifetime.
+Then, without AI, trace one project object's dynamic dispatch and lifetime, and
+trace the priority-queue pops of Dijkstra's algorithm on a five-edge weighted
+graph, marking every stale entry.
 
 ## Part B — Feature freeze and regression pass
 

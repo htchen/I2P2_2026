@@ -69,7 +69,7 @@ The C naming exception is deliberate. Applying C++ `MixedCase` function names
 to the C half would obscure the language transition and conflict with common C
 library practice without teaching a core programming concept.
 
-## C++17 conventions for Weeks 8–14
+## C++17 conventions for Weeks 8–15
 
 - Name types with `PascalCase` and ordinary functions with `MixedCase`.
 - Name variables and data members with `snake_case`; append `_` to private data
