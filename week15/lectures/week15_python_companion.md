@@ -24,19 +24,19 @@ Every fenced example in the Week 15 note is accounted for below.
 |---|---|---|
 | `RiverState`, `BankIsSafe`, `IsLegal`, and the crossing-count BFS | Direct algorithm | Frozen ordered dataclass, the same two-bank check, and `solve_river` |
 | Bridge and Torch plans table | Direct algorithm | Same arithmetic; `min_crossing_time` returns 17 |
-| Dijkstra loop with `priority_queue` | Direct algorithm, different container | `heapq` is already a min-heap; stale entries are skipped the same way |
+| Dijkstra loop with `priority_queue` | Direct algorithm | `heapq` is already a min-heap; stale entries are skipped the same way |
 | Weighted trace-graph diagram and priority-queue trace | Direct algorithm | `shortest_cost` returns 6 on the same edges |
 | `TorchState` bitmask encoding and key printout | Direct algorithm | Python integers hold the same bits; `0b0011 \| 1 << 4 == 19` |
-| `Divide`, map-loop bindings, and the copy/reference trace | Closest model | Tuple unpacking and `dict.items()` bind names to the same objects; there is no copy-or-reference choice |
-| `if` with an initializer | Closest model | The walrus operator `:=`, but its name outlives the `if` |
-| `Event` variant with `index`, `get`, `get_if`, and the `Overloaded` visitor | Closest model | Dataclasses plus `isinstance` or `match`; a missing case is found only at run time |
-| Fold expressions | Closest model | `all()`, `sum()`, and `functools.reduce` over a tuple of arguments |
-| `accumulate`, `reduce`, `transform_reduce` | Closest model | `functools.reduce` is left-to-right like `accumulate`; `sum` with a generator is a dot product |
+| `Divide`, map-loop bindings, and the copy/reference trace | Closest Python model | Tuple unpacking and `dict.items()` bind names to the same objects; there is no copy-or-reference choice |
+| `if` with an initializer | Closest Python model | The walrus operator `:=`, but its name outlives the `if` |
+| `Event` variant with `index`, `get`, `get_if`, and the `Overloaded` visitor | Closest Python model | Dataclasses plus `isinstance` or `match`; a missing case is found only at run time |
+| Fold expressions | Closest Python model | `all()`, `sum()`, and `functools.reduce` over a tuple of arguments |
+| `accumulate`, `reduce`, `transform_reduce` | Closest Python model | `functools.reduce` is left-to-right like `accumulate`; `sum` with a generator is a dot product |
 | Run-length encoding | Direct algorithm | `itertools.groupby` |
-| Ranges pipelines | Closest model | Generators, `filter`, and `itertools.islice` are lazy in the same way |
-| `Addable` concept | Closest model | `typing.Protocol` documents the requirement; only a type checker enforces it |
-| `std::formatter<Point>` | Closest model | `__format__` receives the same format specifier text |
-| C++23 preview program | Closest model | Python functions can always recurse by name; `zip` and `enumerate` are built in |
+| Ranges pipelines | Closest Python model | Generators, `filter`, and `itertools.islice` are lazy in the same way |
+| `Addable` concept | Closest Python model | `typing.Protocol` documents the requirement; only a type checker enforces it |
+| `std::format` calls and `std::formatter<Point>` | Closest Python model | f-strings use the same `{:>6.2f}` specifiers; `__format__` receives the specifier text |
+| C++23 preview program | Closest Python model | Python functions can always recurse by name; `zip` and `enumerate` are built in |
 | pybind11 module and build command | No faithful translation | Explained below; the Python side is ordinary function calls |
 | OpenMP reduction | No faithful translation | Explained below; CPython threads do not run Python bytecode in parallel |
 

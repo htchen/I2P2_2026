@@ -55,9 +55,9 @@ By the end of this lecture, you should be able to:
 | 2 | Which C++17 tools make modern code shorter without hiding contracts? | Rewrite small programs with bindings, visitors, and folds |
 | 3 | Where does C++ go after C++17 and outside one process? | Read ranges, concepts, `format`, a Python binding, and a parallel loop |
 
-Week 15 was previously a review-only meeting. It now adds the material that the
-2025 notebooks taught after graph search. It still ends with a short final
-project handoff, and Thursday remains the integration and demo-rehearsal lab.
+Week 15 adds the material that the 2025 notebooks taught after graph search.
+It ends with a short final project handoff, and Thursday is the integration and
+demo-rehearsal lab.
 
 Each hour alternates explanation, prediction, live coding, and short practice.
 Exercises labelled **Core live** belong to the planned classroom route.
@@ -95,7 +95,7 @@ Every C++ block in this note is a complete program with its own headers and
 repetition as the price of a block you can run. Where practical, each `main`
 uses an input different from the next **Try it now**, so the prediction still
 has to be made by hand.
-Four blocks need more than the C++17 command: Hour 3's range, concept, and
+Nine blocks need more than the C++17 command: Hour 3's six range, concept, and
 format programs need `-std=c++20`, the C++23 preview needs a C++23 library, the
 OpenMP program needs `-fopenmp` to run in parallel, and the pybind11 module has
 no `main` because Python calls it. One block deliberately does not compile (the
@@ -577,7 +577,7 @@ schedule:
 
 ```text
 torch total = 17
-  0: ABCD* |
+  0: ABCD* | 
   2: CD | AB*
   3: ACD* | B
   13: A | BCD*
@@ -693,10 +693,10 @@ qualifiers before the brackets apply to that hidden object:
 - `auto& [a, b] = x;` binds to `x` itself; and
 - `const auto& [a, b] = x;` binds without copying and forbids modification.
 
-This explains the Week 14 warning
-`loop variable '<structured bindings>' creates a copy` for
-`for (const auto [row, column] : starts)`: each iteration copied a pair.
-`const auto& [row, column]` names the stored pair directly.
+This explains a warning that GCC gives with `-Wall` for a loop such as
+`for (const auto [row, column] : starts)` over a vector of pairs:
+`loop variable '<structured bindings>' creates a copy`. Each iteration copies a
+pair; `const auto& [row, column]` names the stored pair directly.
 
 Map elements are `pair<const Key, Value>`, so a binding to a map element can
 modify the value but never the key:
@@ -1164,7 +1164,7 @@ int main() {
 Terminal output:
 
 ```text
-(4,a) (5,b) (4,c)
+(4,a) (5,b) (4,c) 
 0
 ```
 
@@ -1280,7 +1280,7 @@ value is computed but rejected, and why?
 Terminal output:
 
 ```text
-577 3361
+577 3361 
 ```
 
 The transform produces `577`, `49`, and `3361`. `49 = 7 × 7` is not prime, so
@@ -1557,8 +1557,10 @@ The boundary has the same questions as every earlier ownership boundary:
   raises `TypeError` before the C++ function runs, because `256` does not fit in
   `std::uint8_t`. C++ exceptions such as `std::invalid_argument` are translated
   into Python exceptions.
-- **Casts:** the notebook's C-style casts `(unsigned char*)buf.ptr` became
-  `static_cast`, which refuses unrelated pointer conversions.
+- **Casts:** if you adapt the notebook's NumPy version, write
+  `static_cast<unsigned char*>(buf.ptr)` instead of its C-style cast
+  `(unsigned char*)buf.ptr`; `static_cast` refuses unrelated pointer
+  conversions.
 
 Speedups come from moving the *loop* into C++. A single call that does little
 work is dominated by conversion overhead.
@@ -1731,7 +1733,7 @@ c C
 1. Alice 85
 2. Bob 92
 3. Carol 78
-4 16 36 64 100
+4 16 36 64 100 
 ```
 
 - **Deducing `this`:** `this Self&& self` makes the object an explicit
