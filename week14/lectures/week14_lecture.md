@@ -306,7 +306,7 @@ sequenceDiagram
     participant F
     A->>B: discover B
     B->>D: discover D
-    D-->>B: no unseen neighbor; return
+    D-->>B: no unseen neighbor, return
     B->>E: discover E
     E->>C: discover C
     C->>F: discover F
