@@ -1899,6 +1899,11 @@ pour A into B (1,5)
 no solution for target 5
 ```
 
+The animation replays that BFS answer: the jug levels change one action at a
+time, and the list on the right highlights the current parent-chain step.
+
+![Animated Water Jugs solution for capacities 3 and 5 and target 1: start (0,0), fill A (3,0), pour A into B (0,3), fill A (3,3), pour A into B (1,5)](figures/water_jugs_target1.svg)
+
 At first discovery, store both the predecessor and the action from that
 predecessor. The start state has no parent and uses a label such as `"start"`.
 Following parents backward and then reversing the collected `SolutionStep`
@@ -2027,6 +2032,8 @@ pour B into A (2,0)
 fill B (2,5)
 pour B into A (3,4)
 ```
+
+![Animated Water Jugs solution for capacities 3 and 5 and target 4: start (0,0), fill B (0,5), pour B into A (3,2), empty A (0,2), pour B into A (2,0), fill B (2,5), pour B into A (3,4)](figures/water_jugs_target4.svg)
 
 Walking parents starts at the goal and ends at the start state, so the collected
 steps are in reverse; reversing them yields the order a person performs. The

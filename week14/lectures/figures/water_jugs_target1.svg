@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="310" viewBox="0 0 640 310" font-family="Helvetica, Arial, sans-serif">
+<title>Water Jugs (3 L, 5 L), target 1</title>
+<desc>Two jugs fill, empty, and pour in breadth-first-search order; the step list on the right highlights the current action and state.</desc>
+<rect width="640" height="310" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<text x="20" y="32" font-size="18" font-weight="bold" fill="#1f2328">Water Jugs (3 L, 5 L), target 1</text>
+<rect x="60" y="240" width="80" height="0" fill="#54aeff"><animate attributeName="y" dur="13.2s" repeatCount="indefinite" keyTimes="0;0.1818;0.2424;0.3636;0.4242;0.5455;0.6061;0.7273;0.7879;1" values="240;240;138;138;240;240;138;138;206;206"/><animate attributeName="height" dur="13.2s" repeatCount="indefinite" keyTimes="0;0.1818;0.2424;0.3636;0.4242;0.5455;0.6061;0.7273;0.7879;1" values="0;0;102;102;0;0;102;102;34;34"/></rect>
+<line x1="60" y1="206" x2="72" y2="206" stroke="#57606a"/><text x="54" y="210" font-size="11" text-anchor="end" fill="#57606a">1</text>
+<line x1="60" y1="172" x2="72" y2="172" stroke="#57606a"/><text x="54" y="176" font-size="11" text-anchor="end" fill="#57606a">2</text>
+<path d="M60 138 V240 H140 V138" fill="none" stroke="#1f2328" stroke-width="3"/>
+<text x="100.0" y="264" font-size="15" text-anchor="middle" fill="#1f2328">jug A (3 L)</text>
+<rect x="190" y="240" width="80" height="0" fill="#54aeff"><animate attributeName="y" dur="13.2s" repeatCount="indefinite" keyTimes="0;0.1818;0.2424;0.3636;0.4242;0.5455;0.6061;0.7273;0.7879;1" values="240;240;240;240;138;138;138;138;70;70"/><animate attributeName="height" dur="13.2s" repeatCount="indefinite" keyTimes="0;0.1818;0.2424;0.3636;0.4242;0.5455;0.6061;0.7273;0.7879;1" values="0;0;0;0;102;102;102;102;170;170"/></rect>
+<line x1="190" y1="206" x2="202" y2="206" stroke="#57606a"/><text x="184" y="210" font-size="11" text-anchor="end" fill="#57606a">1</text>
+<line x1="190" y1="172" x2="202" y2="172" stroke="#57606a"/><text x="184" y="176" font-size="11" text-anchor="end" fill="#57606a">2</text>
+<line x1="190" y1="138" x2="202" y2="138" stroke="#57606a"/><text x="184" y="142" font-size="11" text-anchor="end" fill="#57606a">3</text>
+<line x1="190" y1="104" x2="202" y2="104" stroke="#57606a"/><text x="184" y="108" font-size="11" text-anchor="end" fill="#57606a">4</text>
+<path d="M190 70 V240 H270 V70" fill="none" stroke="#1f2328" stroke-width="3"/>
+<text x="230.0" y="264" font-size="15" text-anchor="middle" fill="#1f2328">jug B (5 L)</text>
+<text x="20" y="292" font-size="15" fill="#0550ae" opacity="1">start: (0,0)<animate attributeName="opacity" dur="13.2s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.1818" values="1;0"/></text>
+<text x="20" y="292" font-size="15" fill="#0550ae" opacity="0">step 1: fill A → (3,0)<animate attributeName="opacity" dur="13.2s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.1818;0.3636" values="0;1;0"/></text>
+<text x="20" y="292" font-size="15" fill="#0550ae" opacity="0">step 2: pour A into B → (0,3)<animate attributeName="opacity" dur="13.2s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.3636;0.5455" values="0;1;0"/></text>
+<text x="20" y="292" font-size="15" fill="#0550ae" opacity="0">step 3: fill A → (3,3)<animate attributeName="opacity" dur="13.2s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.5455;0.7273" values="0;1;0"/></text>
+<text x="20" y="292" font-size="15" fill="#0550ae" opacity="0">step 4: pour A into B → (1,5) — goal: jug A holds 1<animate attributeName="opacity" dur="13.2s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.7273" values="0;1"/></text>
+<text x="340" y="54" font-size="14" font-weight="bold" fill="#1f2328">BFS solution (action, state)</text>
+<rect x="332" y="68" width="285" height="22" rx="4" fill="#fff8c5" stroke="#d4a72c"><animate attributeName="y" dur="13.2s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.1818;0.3636;0.5455;0.7273" values="68;92;116;140;164"/></rect>
+<text x="340" y="84" font-size="14" fill="#1f2328">0. start (0,0)</text>
+<text x="340" y="108" font-size="14" fill="#1f2328">1. fill A (3,0)</text>
+<text x="340" y="132" font-size="14" fill="#1f2328">2. pour A into B (0,3)</text>
+<text x="340" y="156" font-size="14" fill="#1f2328">3. fill A (3,3)</text>
+<text x="340" y="180" font-size="14" fill="#1f2328">4. pour A into B (1,5)</text>
+</svg>
