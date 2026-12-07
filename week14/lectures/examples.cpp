@@ -19,7 +19,7 @@ static std::size_t DfsSize(const Graph& graph, int start,
     throw std::invalid_argument{"DFS vertex or visited-array size is invalid"};
   }
   const std::size_t index = static_cast<std::size_t>(start);
-  visited[index] = true;
+  visited[index] = 1;
   std::size_t size = 1;
   for (const int neighbor : graph[index]) {
     if (neighbor < 0 || static_cast<std::size_t>(neighbor) >= graph.size()) {
@@ -228,7 +228,7 @@ static std::optional<std::vector<SolutionStep>> ShortestJugSolution(
 
 int main() {
   const Graph graph{{1}, {0, 2}, {1}, {}};
-  std::vector<char> visited(graph.size());
+  std::vector<char> visited(graph.size(), 0);
   std::cout << "component size = " << DfsSize(graph, 0, visited) << '\n';
 
   const CharGrid grid{{'.', '.', '#'}, {'.', '.', '.'}};

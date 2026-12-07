@@ -249,7 +249,7 @@ This is a size estimate; no program output is implied.
 using Graph = std::vector<std::vector<int>>;
 
 void DfsVisit(const Graph& graph, int vertex, std::vector<char>& visited) {
-  visited.at(vertex) = true;
+  visited.at(vertex) = 1;
   for (int neighbor : graph.at(vertex)) {
     if (!visited.at(neighbor)) {
       DfsVisit(graph, neighbor, visited);
@@ -258,7 +258,7 @@ void DfsVisit(const Graph& graph, int vertex, std::vector<char>& visited) {
 }
 
 bool ReachableDfs(const Graph& graph, int start, int goal) {
-  std::vector<char> visited(graph.size(), false);
+  std::vector<char> visited(graph.size(), 0);
   DfsVisit(graph, start, visited);
   return visited.at(goal);
 }

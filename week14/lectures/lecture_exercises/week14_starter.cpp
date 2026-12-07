@@ -132,7 +132,7 @@ static bool Check(bool condition, const char* message) {
 
 int main() {
   const Graph graph{{1}, {0, 2}, {1}, {}};
-  std::vector<char> visited(graph.size(), false);
+  std::vector<char> visited(graph.size(), 0);
   Dfs(graph, 0, visited);
   if (!Check(visited[0] && visited[1] && visited[2] && !visited[3],
              "adjacency-list DFS")) {
