@@ -13,7 +13,7 @@ arithmetic, recursion limits, and the strength of type and ownership guarantees.
   `collections.deque` in place of STL containers.
 - **Same behavior, different numeric guarantee:** Python integers grow as
   needed, while fixed-width C++ arithmetic must be widened before overflow.
-- **Closest Python model:** dataclasses, enums, and tuple unpacking preserve the
+- **Closest Python model:** dataclasses and tuple unpacking preserve the
   design intent without C++ compile-time enforcement.
 
 ## Coverage map
@@ -22,19 +22,19 @@ Every fenced example in the Week 14 note is accounted for below.
 
 | Source example | Relationship | Companion treatment |
 |---|---|---|
-| Shared cyclic graph diagram | Direct algorithmic model | Use the same vertices, edges, and alphabetical neighbor order |
+| Shared cyclic graph diagram | Direct algorithm | Use the same vertices, edges, and alphabetical neighbor order |
 | `Graph` and `AddUndirectedEdge` | Direct idea, different container | Use a list of neighbor lists and validate indices explicitly |
 | Recursive DFS and call-stack diagram | Direct algorithm | Preserve discovery-before-recursion and the same return order; discuss Python's recursion limit |
 | Squared-distance predicate | Same behavior, different numeric guarantee | Use the same comparison; Python integers avoid fixed-width overflow |
 | Component-sweep invariant | Direct algorithm | Return component sizes while maintaining one visited set |
-| `ShortestPath` with `optional` and `queue` | Direct algorithm, different result type | Return `None` or a path and use `deque` as a FIFO queue |
+| `ShortestPath` with `optional` and `queue` | Direct idea, different container | Return `None` or a path and use `deque` as a FIFO queue |
 | BFS layer and queue diagrams | Direct algorithm | The same FIFO layers and discovery order apply to `deque` |
 | Multi-source distance invariant | Direct algorithm | Seed every source at distance zero before ordinary BFS |
-| Structured binding for a coordinate | Closest syntax | Unpack the tuple returned by `popleft()` |
-| Ordered Water Jugs `State` | Closest model | Use a frozen, ordered dataclass as a dictionary key |
+| Structured binding for a coordinate | Closest Python model | Unpack the tuple returned by `popleft()` |
+| Ordered Water Jugs `State` | Closest Python model | Use a frozen, ordered dataclass as a dictionary key |
 | Water Jugs `Successors` | Direct algorithm | Generate the same six transitions and test every result |
-| `Action`, `Step`, and `map<State, Step>` | Closest model | Use `Enum`, a frozen dataclass, and `dict[State, Step]` |
-| Jug-state bounds invariant | Direct | Validate both amounts against their capacities |
+| `Transition`, `SolutionStep`, `ParentRecord`, and `map<State, ParentRecord>` | Closest Python model | Use frozen dataclasses and `dict[State, tuple[Optional[State], str]]` |
+| Jug-state bounds invariant | Direct algorithm | Validate both amounts against their capacities |
 | Parent map, BFS frontier, and reachable-state count | Direct idea, different container | Use a dictionary plus `deque`; `len(discovered)` is 16 for capacities `(3, 5)` |
 
 ## Adjacency lists
@@ -256,7 +256,7 @@ not require a declared `pair<int, int>` element type.
 
 ### Invalid grid input versus no path
 
-The C++ reference now reserves `nullopt` for one meaning: the grid and
+The C++ reference reserves `nullopt` for one meaning: the grid and
 coordinates satisfy their contract, but no source can reach the target. The
 Python translation follows the same semantic boundary with `None`. It raises
 `ValueError` for an empty or ragged grid, an out-of-bounds coordinate, or a
@@ -343,6 +343,7 @@ explore illegal negative or over-capacity states.
 
 ```python
 from dataclasses import dataclass
+from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -351,7 +352,7 @@ class SolutionStep:
     action: str
 
 
-discovered: dict[State, tuple[State | None, str]] = {
+discovered: dict[State, tuple[Optional[State], str]] = {
     State(0, 0): (None, "start")
 }
 ```

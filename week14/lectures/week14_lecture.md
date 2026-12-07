@@ -337,8 +337,10 @@ A B D E C F
 `A` discovers `B`, then `B` discovers `D`; `D` has no unseen neighbor, so it
 returns to `B`, which discovers `E`; `E` discovers `C` (through the `C-E`
 edge), and `C` discovers `F`. `A`'s second neighbor `C` is already visited when
-`A` finally examines it. Without a visited set the cycle `A-B-E-C-A` would be
-walked forever, so the program would recurse until the call stack overflowed.
+`A` finally examines it. Without a visited set the very first edge would loop:
+`A` calls `B`, whose first neighbor is `A` again, so the calls `A, B, A, B, ...`
+would recurse until the call stack overflowed. Every undirected edge is a path
+back to the vertex it came from.
 
 </details>
 
@@ -598,9 +600,9 @@ A (0 edges)
 no path to G
 ```
 
-As established in the Week 11 lecture notes, the optional result distinguishes “no path exists”
-from every valid path, including one that starts at vertex zero or uses zero
-edges because `start == goal`.
+As established in the Week 11 lecture notes, the optional result distinguishes
+“no path exists” from every valid path, including one that starts at vertex
+zero or uses zero edges because `start == goal`.
 
 BFS processes vertices in nondecreasing distance from `start`. The first time a
 vertex is discovered, its parent therefore defines a shortest path.
@@ -1439,8 +1441,9 @@ Output:
 reachable states = 16, successors generated = 96, rejected as repeats = 81
 ```
 
-Only 16 of the 96 generated successors are new states; the other 81 are
-repeats that the map rejects (the start state is discovered before the loop).
+Only 15 of the 96 generated successors are new states; the other 81 are
+repeats that the map rejects. Together with the start state, which is
+discovered before the loop, that gives 16 reachable states.
 Every generated state passed the invariant check.
 
 The `discovered` map from the previous section is also the visited set: a state
@@ -1719,11 +1722,13 @@ cost too early here. This is a counterexample; no terminal output.
 |--------|-------|--------------------|----------------|
 | Water Jugs | `(amount_a, amount_b)` | capacities respected | fill, empty, pour |
 | Missionaries/Cannibals | counts on each side + boat side | missionaries safe on both sides | move one/two people |
-| Bridge and Torch | side-set + torch side + elapsed cost | torch travels with movers | one/two cross |
+| Bridge and Torch | side-set + torch side | torch travels with movers | one/two cross |
 | Maze | cell position | open and in bounds | move to neighbor |
 
 Bridge and Torch has weighted actions, so shortest move count and minimum time
-are different objectives. The Week 15 lecture notes solve it with Dijkstra's
+are different objectives. Elapsed time is the path cost, not part of the state:
+putting it in the state would make the same arrangement of people look like
+many different vertices. The Week 15 lecture notes solve it with Dijkstra's
 algorithm. As a final extension, change Water Jugs from fewest
 moves to least total poured volume and explain why ordinary BFS is insufficient.
 
