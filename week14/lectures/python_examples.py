@@ -33,6 +33,24 @@ def dfs_visit(graph: Graph, vertex: int, visited: list[bool]) -> None:
             dfs_visit(graph, neighbor, visited)
 
 
+def dfs_order(graph: Graph, start: int) -> list[int]:
+    """Vertices in discovery order, like the lecture's printing DFS."""
+    validate_vertex(graph, start)
+    visited = [False] * len(graph)
+    order: list[int] = []
+
+    def visit(vertex: int) -> None:
+        visited[vertex] = True
+        order.append(vertex)
+        for neighbor in graph[vertex]:
+            validate_vertex(graph, neighbor)
+            if not visited[neighbor]:
+                visit(neighbor)
+
+    visit(start)
+    return order
+
+
 def reachable_dfs(graph: Graph, start: int, goal: int) -> bool:
     validate_vertex(graph, start)
     validate_vertex(graph, goal)
@@ -279,6 +297,23 @@ def main() -> None:
     assert are_neighbors((0, 0), (3, 4), 5)
     assert not are_neighbors((0, 0), (3, 4), 4)
 
+    # The lecture graph A..F and the Try it now answers.
+    lecture: Graph = [[1, 2], [0, 3, 4], [0, 4, 5], [1], [1, 2], [2]]
+    assert "".join(chr(ord("A") + v) for v in dfs_order(lecture, 0)) == (
+        "ABDECF")
+    paths = [shortest_path(lecture, 0, goal) for goal in (4, 5, 3)]
+    assert paths == [[0, 1, 4], [0, 2, 5], [0, 1, 3]]  # ABE ACF ABD
+    assert [are_neighbors((0, 0), p, r) for p, r in
+            [((3, 4), 5), ((4, 4), 5), ((0, 0), 0), ((6, 8), 5)]] == [
+        True, False, True, False]
+    rescue_map = ["S.#T", "..#.", "S..T"]
+    sources = [(0, 0), (2, 0)]
+    upper = shortest_grid_distance(rescue_map, sources, (0, 3))
+    lower = shortest_grid_distance(rescue_map, sources, (2, 3))
+    assert (upper, lower) == (5, 3) and max(upper, lower) == 5
+    walled = ["S.#T", "..##", "S..T"]
+    assert shortest_grid_distance(walled, sources, (0, 3)) is None
+
     initial = State(0, 0)
     transitions = successors(initial, 3, 5)
     assert len(transitions) == 6
@@ -288,6 +323,8 @@ def main() -> None:
     )
     solution = shortest_jug_solution(3, 5, 4)
     assert solution is not None and solution[-1].state.b == 4
+    assert len(solution) == 7 and solution[-1].state == State(3, 4)
+    assert shortest_jug_solution(4, 6, 5) is None
     try:
         successors(State(4, 0), 3, 5)
     except ValueError:

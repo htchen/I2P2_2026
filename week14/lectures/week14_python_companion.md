@@ -36,6 +36,10 @@ Every fenced example in the Week 14 note is accounted for below.
 | `Transition`, `SolutionStep`, `ParentRecord`, and `map<State, ParentRecord>` | Closest Python model | Use frozen dataclasses and `dict[State, tuple[Optional[State], str]]` |
 | Jug-state bounds invariant | Direct algorithm | Validate both amounts against their capacities |
 | Parent map, BFS frontier, and reachable-state count | Direct idea, different container | Use a dictionary plus `deque`; `len(discovered)` is 16 for capacities `(3, 5)` |
+| Complete programs in the **Try it now** solutions | Direct algorithm | They reuse the functions above; `python_examples.py` checks the DFS order, the three BFS paths, the multi-source distances and completion time, and the seven-entry Water Jugs solution |
+| Mark-at-pop defect program | Direct idea, different container | `deque` is printable in both languages; the same `E` appears twice |
+| Weighted BFS counterexample | Direct algorithm | `heapq` replaces `priority_queue`; see the Week 15 companion |
+| `Cooldown` model | Closest Python model | A small class with the same checks; Python has no `const` member functions |
 
 ## Adjacency lists
 

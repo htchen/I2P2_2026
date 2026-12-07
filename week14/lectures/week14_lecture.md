@@ -85,7 +85,9 @@ Every C++ block in this note is a complete program with its own headers and
 `Graph`, `State`, and `Successors` are therefore repeated; read the repetition
 as the price of a block you can run. Each `main` demonstrates its own section
 on an input that does not give away the next **Try it now** answer. The same
-material, assembled once, is [`examples.cpp`](examples.cpp).
+material, assembled once, is [`examples.cpp`](examples.cpp). When a **Try it
+now** solution reports terminal output, it includes the complete program that
+produced it.
 
 ---
 
@@ -328,6 +330,33 @@ omitted?
 <details>
 <summary>Reveal solution</summary>
 
+A complete program:
+
+```cpp
+#include <iostream>
+#include <vector>
+
+using Graph = std::vector<std::vector<int>>;
+
+void PrintDfs(const Graph& graph, int vertex, std::vector<char>& visited) {
+  visited.at(vertex) = 1;
+  std::cout << static_cast<char>('A' + vertex) << ' ';  // print at discovery
+  for (int neighbor : graph.at(vertex)) {
+    if (!visited.at(neighbor)) {
+      PrintDfs(graph, neighbor, visited);
+    }
+  }
+}
+
+int main() {
+  // A..F are 0..5; every neighbor list is in alphabetical order.
+  const Graph graph{{1, 2}, {0, 3, 4}, {0, 4, 5}, {1}, {1, 2}, {2}};
+  std::vector<char> visited(graph.size(), 0);
+  PrintDfs(graph, 0, visited);
+  std::cout << '\n';
+}
+```
+
 Terminal output:
 
 ```text
@@ -374,7 +403,43 @@ Which pairs are adjacent? If `(0,0)-(3,4)` and `(3,4)-(6,8)` are adjacent, is
 <details>
 <summary>Reveal solution</summary>
 
-Printed as four digits, the results are `1 0 1 0`:
+A complete program:
+
+```cpp
+#include <iostream>
+#include <stdexcept>
+
+struct Point {
+  int x;
+  int y;
+};
+
+bool WithinRadius(Point left, Point right, int radius) {
+  if (radius < 0) throw std::invalid_argument{"negative radius"};
+  const long long dx = static_cast<long long>(left.x) - right.x;
+  const long long dy = static_cast<long long>(left.y) - right.y;
+  return dx * dx + dy * dy <= static_cast<long long>(radius) * radius;
+}
+
+int main() {
+  std::cout << WithinRadius({0, 0}, {3, 4}, 5) << ' '
+            << WithinRadius({0, 0}, {4, 4}, 5) << ' '
+            << WithinRadius({0, 0}, {0, 0}, 0) << ' '
+            << WithinRadius({0, 0}, {6, 8}, 5) << '\n';
+  std::cout << WithinRadius({0, 0}, {3, 4}, 5) << ' '
+            << WithinRadius({3, 4}, {6, 8}, 5) << '\n';
+}
+```
+
+Terminal output:
+
+```text
+1 0 1 0
+1 1
+```
+
+The first line answers the four pairs; the second checks both links of the
+chain:
 
 | Pair | Squared distance | Compared with | Adjacent |
 |------|------------------|---------------|----------|
@@ -421,6 +486,28 @@ Which type is safe, and why is `static_cast<long long>(a - b)` still wrong when
 <details>
 <summary>Reveal solution</summary>
 
+A complete program:
+
+```cpp
+#include <iostream>
+
+int main() {
+  const int a = 1'000'000'000;
+  const int b = -1'000'000'000;
+  // Widen each operand first; static_cast<long long>(a - b) would subtract in
+  // int and convert only afterward.
+  const long long dx = static_cast<long long>(a) - b;
+  const long long dy = dx;  // the same extreme difference
+  std::cout << dx << ' ' << dx * dx + dy * dy << '\n';
+}
+```
+
+Terminal output:
+
+```text
+2000000000 8000000000000000000
+```
+
 The coordinate difference is `2 * 10^9`. That value narrowly fits in a 32-bit
 `int` (maximum about `2.147 * 10^9`), but `dx*dx` is about `4 * 10^18` and
 overflows `int` immediately; with slightly larger bounds even the subtraction
@@ -428,8 +515,7 @@ would overflow. In 64-bit arithmetic `dx*dx + dy*dy` is
 `8,000,000,000,000,000,000`, below the largest `long long` value
 `9,223,372,036,854,775,807`, so this contract fits. Casting *after* `a - b` is
 too late for `int` operands: the subtraction has already been performed in `int`.
-Convert each operand first, as in `static_cast<long long>(a) - b`. The printed
-values are `2000000000 8000000000000000000`.
+Convert each operand first, as in `static_cast<long long>(a) - b`.
 
 </details>
 
@@ -467,6 +553,67 @@ the last station a singleton rather than merely "no neighbor found so far"?
 <details>
 <summary>Reveal solution</summary>
 
+A complete program:
+
+```cpp
+#include <cstddef>
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+
+struct Point {
+  int x;
+  int y;
+};
+
+using Graph = std::vector<std::vector<int>>;
+
+bool WithinRadius(Point left, Point right, int radius) {
+  if (radius < 0) throw std::invalid_argument{"negative radius"};
+  const long long dx = static_cast<long long>(left.x) - right.x;
+  const long long dy = static_cast<long long>(left.y) - right.y;
+  return dx * dx + dy * dy <= static_cast<long long>(radius) * radius;
+}
+
+std::size_t DfsSize(const Graph& graph, int vertex,
+                    std::vector<char>& visited) {
+  visited.at(vertex) = 1;
+  std::size_t size = 1;
+  for (int neighbor : graph.at(vertex)) {
+    if (!visited.at(neighbor)) {
+      size += DfsSize(graph, neighbor, visited);
+    }
+  }
+  return size;
+}
+
+int main() {
+  const std::vector<Point> stations{{0, 0}, {3, 4}, {6, 8}, {20, 20}};
+  const int radius = 5;
+
+  // For clarity this program materializes the proximity edges first. The
+  // exercise instead tests candidates on demand inside the DFS.
+  const int count = static_cast<int>(stations.size());
+  Graph graph(stations.size());
+  for (int i = 0; i < count; ++i) {
+    for (int j = i + 1; j < count; ++j) {
+      if (WithinRadius(stations[i], stations[j], radius)) {
+        graph[i].push_back(j);
+        graph[j].push_back(i);
+      }
+    }
+  }
+
+  std::vector<char> visited(graph.size(), 0);
+  for (int start = 0; start < count; ++start) {
+    if (!visited[start]) {  // each new start is one new component
+      std::cout << DfsSize(graph, start, visited) << ' ';
+    }
+  }
+  std::cout << '\n';
+}
+```
+
 Terminal output:
 
 ```text
@@ -474,8 +621,10 @@ Terminal output:
 ```
 
 The sweep starts at `(0,0)` and the DFS marks the chain `(0,0)`, `(3,4)`,
-`(6,8)`, giving size 3. The next unvisited station, `(20,20)`, starts a second DFS
-that scans every other station and finds none within radius 5, giving size 1.
+`(6,8)`, giving size 3. The next unvisited station, `(20,20)`, starts a second
+DFS; every other station was tested against it and none is within radius 5,
+giving size 1. This program tests all pairs while building the edge lists; the
+exercise performs the same tests on demand inside the DFS.
 There are two DFS starts, one per component. A singleton is a *completed*
 component of size one, determined after all candidates were checked.
 
@@ -509,8 +658,96 @@ before implementing the sweep.
 | invalid input | negative radius | rejected, not silently accepted |
 
 Derive each expected value by hand from the edge definition, not by running the
-implementation first. This is a test plan; the program prints the sizes only
-if it is written to.
+implementation first. Then let a program check the plan. This complete program
+runs every row of the table:
+
+```cpp
+#include <cstddef>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+struct Point {
+  int x;
+  int y;
+};
+
+using Graph = std::vector<std::vector<int>>;
+
+bool WithinRadius(Point left, Point right, int radius) {
+  if (radius < 0) throw std::invalid_argument{"negative radius"};
+  const long long dx = static_cast<long long>(left.x) - right.x;
+  const long long dy = static_cast<long long>(left.y) - right.y;
+  return dx * dx + dy * dy <= static_cast<long long>(radius) * radius;
+}
+
+std::size_t DfsSize(const Graph& graph, int vertex,
+                    std::vector<char>& visited) {
+  visited.at(vertex) = 1;
+  std::size_t size = 1;
+  for (int neighbor : graph.at(vertex)) {
+    if (!visited.at(neighbor)) {
+      size += DfsSize(graph, neighbor, visited);
+    }
+  }
+  return size;
+}
+
+std::vector<std::size_t> ComponentSizes(const std::vector<Point>& points,
+                                        int radius) {
+  if (radius < 0) throw std::invalid_argument{"negative radius"};
+  const int count = static_cast<int>(points.size());
+  Graph graph(points.size());
+  for (int i = 0; i < count; ++i) {
+    for (int j = i + 1; j < count; ++j) {
+      if (WithinRadius(points[i], points[j], radius)) {
+        graph[i].push_back(j);
+        graph[j].push_back(i);
+      }
+    }
+  }
+  std::vector<char> visited(points.size(), 0);
+  std::vector<std::size_t> sizes;
+  for (int start = 0; start < count; ++start) {
+    if (!visited[start]) sizes.push_back(DfsSize(graph, start, visited));
+  }
+  return sizes;
+}
+
+void Report(const std::string& name, const std::vector<Point>& points,
+            int radius) {
+  std::cout << name << ':';
+  try {
+    const std::vector<std::size_t> sizes = ComponentSizes(points, radius);
+    if (sizes.empty()) std::cout << " no components";
+    for (const std::size_t size : sizes) std::cout << ' ' << size;
+  } catch (const std::invalid_argument&) {
+    std::cout << " rejected";
+  }
+  std::cout << '\n';
+}
+
+int main() {
+  Report("isolated vertices", {{0, 0}, {100, 0}, {0, 100}}, 5);
+  Report("exact-boundary edge", {{0, 0}, {3, 4}}, 5);
+  Report("transitive chain", {{0, 0}, {3, 4}, {6, 8}}, 5);
+  Report("duplicate coordinates", {{1, 1}, {1, 1}}, 0);
+  Report("empty graph", {}, 5);
+  Report("negative radius", {{0, 0}}, -1);
+}
+```
+
+Terminal output:
+
+```text
+isolated vertices: 1 1 1
+exact-boundary edge: 2
+transitive chain: 3
+duplicate coordinates: 2
+empty graph: no components
+negative radius: rejected
+```
 
 </details>
 
@@ -616,7 +853,67 @@ two shortest paths to `E`: which does BFS select, and why?
 <details>
 <summary>Reveal solution</summary>
 
-Terminal output of the three paths:
+A complete program:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <optional>
+#include <queue>
+#include <vector>
+
+using Graph = std::vector<std::vector<int>>;
+
+std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
+                                             int goal) {
+  constexpr int kUnseen = -1;
+  std::vector<int> parent(graph.size(), kUnseen);
+  std::queue<int> frontier;
+
+  parent.at(start) = start;
+  frontier.push(start);
+
+  while (!frontier.empty()) {
+    int current = frontier.front();
+    frontier.pop();
+
+    if (current == goal) break;
+
+    for (int next : graph.at(current)) {
+      if (parent.at(next) == kUnseen) {
+        parent.at(next) = current; /* mark before enqueue */
+        frontier.push(next);
+      }
+    }
+  }
+
+  if (parent.at(goal) == kUnseen) return std::nullopt;
+
+  std::vector<int> path;
+  for (int vertex = goal;; vertex = parent.at(vertex)) {
+    path.push_back(vertex);
+    if (vertex == start) break;
+  }
+  std::reverse(path.begin(), path.end());
+  return path;
+}
+
+int main() {
+  // A..F are 0..5; every neighbor list is in alphabetical order.
+  const Graph graph{{1, 2}, {0, 3, 4}, {0, 4, 5}, {1}, {1, 2}, {2}};
+  for (const int goal : {4, 5, 3}) {  // E, F, D
+    if (const auto path = ShortestPath(graph, 0, goal)) {
+      for (const int vertex : *path) {
+        std::cout << static_cast<char>('A' + vertex);
+      }
+      std::cout << ' ';
+    }
+  }
+  std::cout << '\n';
+}
+```
+
+Terminal output:
 
 ```text
 ABE ACF ABD 
@@ -654,7 +951,41 @@ appears twice?
 <details>
 <summary>Reveal solution</summary>
 
-Trace of the queue from front to back (not program output):
+This complete program reproduces the defect. It uses a `std::deque` only so
+that the queue contents can be printed:
+
+```cpp
+#include <deque>
+#include <iostream>
+#include <vector>
+
+using Graph = std::vector<std::vector<int>>;
+
+int main() {
+  // A..F are 0..5; every neighbor list is in alphabetical order.
+  const Graph graph{{1, 2}, {0, 3, 4}, {0, 4, 5}, {1}, {1, 2}, {2}};
+  std::vector<char> visited(graph.size(), 0);
+  std::deque<int> frontier{0};  // a deque so that the queue can be printed
+
+  for (int step = 0; step < 3; ++step) {
+    const int current = frontier.front();
+    frontier.pop_front();
+    visited[current] = 1;  // the defect: marked only when removed
+    for (int neighbor : graph[current]) {
+      if (!visited[neighbor]) {
+        frontier.push_back(neighbor);
+      }
+    }
+    std::cout << "after " << static_cast<char>('A' + current) << ':';
+    for (int vertex : frontier) {
+      std::cout << ' ' << static_cast<char>('A' + vertex);
+    }
+    std::cout << '\n';
+  }
+}
+```
+
+Terminal output (the queue from front to back):
 
 ```text
 after A: B C
@@ -837,12 +1168,77 @@ open cell directly below it were a wall?
 <details>
 <summary>Reveal solution</summary>
 
-Final distances (`-1` means unseen; one row per line):
+A complete program:
+
+```cpp
+#include <cstddef>
+#include <iostream>
+#include <queue>
+#include <string>
+#include <utility>
+#include <vector>
+
+constexpr int kUnseen = -1;
+using DistanceGrid = std::vector<std::vector<int>>;
+
+// Seeds every 'S' cell at distance zero; '#' is a wall.
+DistanceGrid MultiSourceDistances(const std::vector<std::string>& grid) {
+  const int rows = static_cast<int>(grid.size());
+  const int columns = static_cast<int>(grid.front().size());
+  DistanceGrid distance(rows, std::vector<int>(columns, kUnseen));
+  std::queue<std::pair<int, int>> frontier;
+  for (int row = 0; row < rows; ++row) {
+    for (int column = 0; column < columns; ++column) {
+      if (grid[row][column] == 'S') {
+        distance[row][column] = 0;
+        frontier.push({row, column});
+      }
+    }
+  }
+
+  constexpr int kDirections[4][2]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+  while (!frontier.empty()) {
+    auto [row, column] = frontier.front();
+    frontier.pop();
+    for (const auto& direction : kDirections) {
+      const int next_row = row + direction[0];
+      const int next_column = column + direction[1];
+      if (next_row >= 0 && next_row < rows && next_column >= 0 &&
+          next_column < columns && grid[next_row][next_column] != '#' &&
+          distance[next_row][next_column] == kUnseen) {
+        distance[next_row][next_column] = distance[row][column] + 1;
+        frontier.push({next_row, next_column});
+      }
+    }
+  }
+  return distance;
+}
+
+void PrintDistances(const DistanceGrid& distance) {
+  for (const auto& line : distance) {
+    for (std::size_t column = 0; column < line.size(); ++column) {
+      std::cout << (column == 0 ? "" : " ") << line[column];
+    }
+    std::cout << '\n';
+  }
+}
+
+int main() {
+  std::vector<std::string> grid{"S.#T", "..#.", "S..T"};
+  PrintDistances(MultiSourceDistances(grid));
+  grid[1][3] = '#';  // the open cell directly below the upper T
+  std::cout << "with a wall at (1,3), the upper T has distance "
+            << MultiSourceDistances(grid)[0][3] << '\n';
+}
+```
+
+Terminal output (`-1` means unseen):
 
 ```text
 0 1 -1 5
 1 2 -1 4
 0 1 2 3
+with a wall at (1,3), the upper T has distance -1
 ```
 
 Layer 0 contains both sources. The lower `T` is reached in layer 3 by moving
@@ -882,6 +1278,89 @@ what should be returned when a target is unseen?
 
 <details>
 <summary>Reveal solution</summary>
+
+A complete program:
+
+```cpp
+#include <algorithm>
+#include <cstddef>
+#include <iostream>
+#include <optional>
+#include <queue>
+#include <string>
+#include <utility>
+#include <vector>
+
+constexpr int kUnseen = -1;
+using DistanceGrid = std::vector<std::vector<int>>;
+
+// Seeds every 'S' cell at distance zero; '#' is a wall.
+DistanceGrid MultiSourceDistances(const std::vector<std::string>& grid) {
+  const int rows = static_cast<int>(grid.size());
+  const int columns = static_cast<int>(grid.front().size());
+  DistanceGrid distance(rows, std::vector<int>(columns, kUnseen));
+  std::queue<std::pair<int, int>> frontier;
+  for (int row = 0; row < rows; ++row) {
+    for (int column = 0; column < columns; ++column) {
+      if (grid[row][column] == 'S') {
+        distance[row][column] = 0;
+        frontier.push({row, column});
+      }
+    }
+  }
+
+  constexpr int kDirections[4][2]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+  while (!frontier.empty()) {
+    auto [row, column] = frontier.front();
+    frontier.pop();
+    for (const auto& direction : kDirections) {
+      const int next_row = row + direction[0];
+      const int next_column = column + direction[1];
+      if (next_row >= 0 && next_row < rows && next_column >= 0 &&
+          next_column < columns && grid[next_row][next_column] != '#' &&
+          distance[next_row][next_column] == kUnseen) {
+        distance[next_row][next_column] = distance[row][column] + 1;
+        frontier.push({next_row, next_column});
+      }
+    }
+  }
+  return distance;
+}
+
+// The time when every 'T' has been reached, or no value if one never is.
+std::optional<int> CompletionTime(const std::vector<std::string>& grid) {
+  const DistanceGrid distance = MultiSourceDistances(grid);
+  int latest = 0;
+  for (std::size_t row = 0; row < grid.size(); ++row) {
+    for (std::size_t column = 0; column < grid[row].size(); ++column) {
+      if (grid[row][column] != 'T') continue;
+      if (distance[row][column] == kUnseen) return std::nullopt;
+      latest = std::max(latest, distance[row][column]);
+    }
+  }
+  return latest;
+}
+
+int main() {
+  std::vector<std::string> grid{"S.#T", "..#.", "S..T"};
+  const DistanceGrid distance = MultiSourceDistances(grid);
+  std::cout << "completion time = " << *CompletionTime(grid) << '\n';
+  std::cout << "sum of target distances = " << distance[0][3] + distance[2][3]
+            << '\n';
+  grid[1][3] = '#';
+  const std::optional<int> blocked = CompletionTime(grid);
+  std::cout << "with the extra wall: "
+            << (blocked ? std::to_string(*blocked) : "impossible") << '\n';
+}
+```
+
+Terminal output:
+
+```text
+completion time = 5
+sum of target distances = 8
+with the extra wall: impossible
+```
 
 The completion time is the maximum, `5`; the sum, `8`, answers a different
 question (total travel by a single agent visiting each). If any target keeps the
@@ -959,8 +1438,81 @@ For example, with sources at the top-left and bottom-right corners of an open
 The center is 2 steps from either corner. A BFS matrix must equal this matrix
 cell by cell; any larger value indicates that a source was not seeded or a
 neighbor was skipped, and any smaller value indicates that a wall or bound was
-ignored. Add a wall and recompute by hand. This is a verification procedure; the
-matrix above is the expected program output.
+ignored. Add a wall and recompute by hand.
+
+With no walls, the hand answer is the Manhattan distance to the nearer corner.
+This complete program compares the BFS with it cell by cell:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <queue>
+#include <string>
+#include <utility>
+#include <vector>
+
+constexpr int kUnseen = -1;
+using DistanceGrid = std::vector<std::vector<int>>;
+
+// Seeds every 'S' cell at distance zero; '#' is a wall.
+DistanceGrid MultiSourceDistances(const std::vector<std::string>& grid) {
+  const int rows = static_cast<int>(grid.size());
+  const int columns = static_cast<int>(grid.front().size());
+  DistanceGrid distance(rows, std::vector<int>(columns, kUnseen));
+  std::queue<std::pair<int, int>> frontier;
+  for (int row = 0; row < rows; ++row) {
+    for (int column = 0; column < columns; ++column) {
+      if (grid[row][column] == 'S') {
+        distance[row][column] = 0;
+        frontier.push({row, column});
+      }
+    }
+  }
+
+  constexpr int kDirections[4][2]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+  while (!frontier.empty()) {
+    auto [row, column] = frontier.front();
+    frontier.pop();
+    for (const auto& direction : kDirections) {
+      const int next_row = row + direction[0];
+      const int next_column = column + direction[1];
+      if (next_row >= 0 && next_row < rows && next_column >= 0 &&
+          next_column < columns && grid[next_row][next_column] != '#' &&
+          distance[next_row][next_column] == kUnseen) {
+        distance[next_row][next_column] = distance[row][column] + 1;
+        frontier.push({next_row, next_column});
+      }
+    }
+  }
+  return distance;
+}
+
+int main() {
+  const std::vector<std::string> grid{"S..", "...", "..S"};
+  const DistanceGrid distance = MultiSourceDistances(grid);
+  bool matches = true;
+  for (int row = 0; row < 3; ++row) {
+    for (int column = 0; column < 3; ++column) {
+      std::cout << (column == 0 ? "" : " ") << distance[row][column];
+      // With no walls, the hand answer is the Manhattan distance to the
+      // nearer corner source.
+      const int by_hand = std::min(row + column, (2 - row) + (2 - column));
+      matches = matches && distance[row][column] == by_hand;
+    }
+    std::cout << '\n';
+  }
+  std::cout << (matches ? "matches the hand computation" : "MISMATCH") << '\n';
+}
+```
+
+Terminal output:
+
+```text
+0 1 2
+1 2 1
+2 1 0
+matches the hand computation
+```
 
 </details>
 
@@ -1032,7 +1584,30 @@ be false for a `std::map` key?
 <details>
 <summary>Reveal solution</summary>
 
-Terminal output as three digits:
+A complete program:
+
+```cpp
+#include <iostream>
+
+struct State {
+  int a;
+  int b;
+
+  bool operator<(const State& other) const {
+    if (a != other.a) {
+      return a < other.a;
+    }
+    return b < other.b;
+  }
+};
+
+int main() {
+  std::cout << (State{1, 5} < State{2, 0}) << (State{1, 3} < State{1, 2})
+            << (State{1, 2} < State{1, 2}) << '\n';
+}
+```
+
+Terminal output:
 
 ```text
 100
@@ -1132,7 +1707,64 @@ For capacities `(3, 5)` and state `(0, 0)`, list the six transitions that
 <details>
 <summary>Reveal solution</summary>
 
-Output of each `(a, b) action` pair, in the order returned:
+A complete program:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+struct State {
+  int a;
+  int b;
+
+  bool operator<(const State& other) const {
+    if (a != other.a) {
+      return a < other.a;
+    }
+    return b < other.b;
+  }
+};
+
+struct Transition {
+  State state;
+  std::string action;
+};
+
+std::vector<Transition> Successors(State state, int cap_a, int cap_b) {
+  if (cap_a < 0 || cap_b < 0 || state.a < 0 || state.a > cap_a || state.b < 0 ||
+      state.b > cap_b) {
+    throw std::invalid_argument{"invalid jug state or capacity"};
+  }
+
+  std::vector<Transition> result{{{cap_a, state.b}, "fill A"},
+                                 {{state.a, cap_b}, "fill B"},
+                                 {{0, state.b}, "empty A"},
+                                 {{state.a, 0}, "empty B"}};
+
+  const int a_to_b = std::min(state.a, cap_b - state.b);
+  result.push_back({{state.a - a_to_b, state.b + a_to_b}, "pour A into B"});
+
+  const int b_to_a = std::min(state.b, cap_a - state.a);
+  result.push_back({{state.a + b_to_a, state.b - b_to_a}, "pour B into A"});
+  return result;
+}
+
+int main() {
+  std::set<State> distinct;
+  for (const Transition& transition : Successors({0, 0}, 3, 5)) {
+    std::cout << '(' << transition.state.a << ',' << transition.state.b << ") "
+              << transition.action << '\n';
+    distinct.insert(transition.state);
+  }
+  std::cout << "distinct states = " << distinct.size() << '\n';
+}
+```
+
+Terminal output:
 
 ```text
 (3,0) fill A
@@ -1141,6 +1773,7 @@ Output of each `(a, b) action` pair, in the order returned:
 (0,0) empty B
 (0,0) pour A into B
 (0,0) pour B into A
+distinct states = 3
 ```
 
 Only three distinct states result: `(3,0)`, `(0,5)`, and the unchanged `(0,0)`.
@@ -1281,7 +1914,109 @@ reversing the parent chain. Why must the chain be reversed?
 <details>
 <summary>Reveal solution</summary>
 
-The BFS output (action then resulting state) is:
+A complete program:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <map>
+#include <optional>
+#include <queue>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+struct State {
+  int a;
+  int b;
+
+  bool operator<(const State& other) const {
+    if (a != other.a) {
+      return a < other.a;
+    }
+    return b < other.b;
+  }
+};
+
+struct Transition {
+  State state;
+  std::string action;
+};
+
+std::vector<Transition> Successors(State state, int cap_a, int cap_b) {
+  if (cap_a < 0 || cap_b < 0 || state.a < 0 || state.a > cap_a || state.b < 0 ||
+      state.b > cap_b) {
+    throw std::invalid_argument{"invalid jug state or capacity"};
+  }
+
+  std::vector<Transition> result{{{cap_a, state.b}, "fill A"},
+                                 {{state.a, cap_b}, "fill B"},
+                                 {{0, state.b}, "empty A"},
+                                 {{state.a, 0}, "empty B"}};
+
+  const int a_to_b = std::min(state.a, cap_b - state.b);
+  result.push_back({{state.a - a_to_b, state.b + a_to_b}, "pour A into B"});
+
+  const int b_to_a = std::min(state.b, cap_a - state.a);
+  result.push_back({{state.a + b_to_a, state.b - b_to_a}, "pour B into A"});
+  return result;
+}
+
+struct SolutionStep {
+  State state;
+  std::string action;
+};
+
+struct ParentRecord {
+  std::optional<State> parent;
+  std::string action;
+};
+
+std::optional<std::vector<SolutionStep>> Solve(int cap_a, int cap_b,
+                                               int target) {
+  const State start{0, 0};
+  std::map<State, ParentRecord> discovered;
+  discovered.emplace(start, ParentRecord{std::nullopt, "start"});
+  std::queue<State> frontier;
+  frontier.push(start);
+  while (!frontier.empty()) {
+    const State current = frontier.front();
+    frontier.pop();
+    if (current.a == target || current.b == target) {
+      std::vector<SolutionStep> steps;
+      for (State cursor = current;;) {
+        const ParentRecord& record = discovered.at(cursor);
+        steps.push_back({cursor, record.action});
+        if (!record.parent) break;
+        cursor = *record.parent;
+      }
+      std::reverse(steps.begin(), steps.end());
+      return steps;
+    }
+    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
+      // emplace does nothing if the state was already discovered.
+      if (discovered
+              .emplace(transition.state,
+                       ParentRecord{current, transition.action})
+              .second) {
+        frontier.push(transition.state);
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+int main() {
+  if (const auto steps = Solve(3, 5, 4)) {
+    for (const SolutionStep& step : *steps) {
+      std::cout << step.action << " (" << step.state.a << ',' << step.state.b
+                << ")\n";
+    }
+  }
+}
+```
+
+Terminal output (each action, then the resulting state):
 
 ```text
 start (0,0)
@@ -1322,12 +2057,132 @@ of `4` are reachable. How does this agree with BFS?
 <details>
 <summary>Reveal solution</summary>
 
+A complete program:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <map>
+#include <numeric>
+#include <optional>
+#include <queue>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+struct State {
+  int a;
+  int b;
+
+  bool operator<(const State& other) const {
+    if (a != other.a) {
+      return a < other.a;
+    }
+    return b < other.b;
+  }
+};
+
+struct Transition {
+  State state;
+  std::string action;
+};
+
+std::vector<Transition> Successors(State state, int cap_a, int cap_b) {
+  if (cap_a < 0 || cap_b < 0 || state.a < 0 || state.a > cap_a || state.b < 0 ||
+      state.b > cap_b) {
+    throw std::invalid_argument{"invalid jug state or capacity"};
+  }
+
+  std::vector<Transition> result{{{cap_a, state.b}, "fill A"},
+                                 {{state.a, cap_b}, "fill B"},
+                                 {{0, state.b}, "empty A"},
+                                 {{state.a, 0}, "empty B"}};
+
+  const int a_to_b = std::min(state.a, cap_b - state.b);
+  result.push_back({{state.a - a_to_b, state.b + a_to_b}, "pour A into B"});
+
+  const int b_to_a = std::min(state.b, cap_a - state.a);
+  result.push_back({{state.a + b_to_a, state.b - b_to_a}, "pour B into A"});
+  return result;
+}
+
+struct SolutionStep {
+  State state;
+  std::string action;
+};
+
+struct ParentRecord {
+  std::optional<State> parent;
+  std::string action;
+};
+
+std::optional<std::vector<SolutionStep>> Solve(int cap_a, int cap_b,
+                                               int target) {
+  const State start{0, 0};
+  std::map<State, ParentRecord> discovered;
+  discovered.emplace(start, ParentRecord{std::nullopt, "start"});
+  std::queue<State> frontier;
+  frontier.push(start);
+  while (!frontier.empty()) {
+    const State current = frontier.front();
+    frontier.pop();
+    if (current.a == target || current.b == target) {
+      std::vector<SolutionStep> steps;
+      for (State cursor = current;;) {
+        const ParentRecord& record = discovered.at(cursor);
+        steps.push_back({cursor, record.action});
+        if (!record.parent) break;
+        cursor = *record.parent;
+      }
+      std::reverse(steps.begin(), steps.end());
+      return steps;
+    }
+    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
+      // emplace does nothing if the state was already discovered.
+      if (discovered
+              .emplace(transition.state,
+                       ParentRecord{current, transition.action})
+              .second) {
+        frontier.push(transition.state);
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+int main() {
+  const int cap_a = 4;
+  const int cap_b = 6;
+  const int divisor = std::gcd(cap_a, cap_b);
+  std::cout << "gcd = " << divisor << '\n';
+  for (const int target : {5, 4}) {
+    const bool by_gcd =
+        target <= std::max(cap_a, cap_b) && target % divisor == 0;
+    const auto steps = Solve(cap_a, cap_b, target);
+    std::cout << "target " << target << ": gcd test "
+              << (by_gcd ? "passes" : "fails") << ", BFS ";
+    if (steps) {
+      std::cout << "moves = " << steps->size() - 1 << '\n';
+    } else {
+      std::cout << "finds no solution\n";
+    }
+  }
+}
+```
+
+Terminal output:
+
+```text
+gcd = 2
+target 5: gcd test fails, BFS finds no solution
+target 4: gcd test passes, BFS moves = 1
+```
+
 `std::gcd(4, 6)` is `2`. A target of `5` is not divisible by `2`, so it is
 unreachable and BFS would exhaust the reachable states and return no solution. A
 target of `4` is in `[0, 6]` and divisible by `2`, and it is reachable in one
 move by filling the 4-liter jug. The gcd test rejects impossible targets
-quickly; BFS is still needed to find the shortest explanation. The gcd itself
-prints `2`.
+quickly; BFS is still needed to find the shortest explanation.
 
 </details>
 
@@ -1493,7 +2348,8 @@ defects and the failing hand-drawn test for the first one.
 4. A FIFO queue does not minimize weighted cost; use Dijkstra for weights.
 
 The first defect shows up as `E` appearing twice in the queue on the hand-drawn
-six-vertex graph. This is a code review; no program output.
+six-vertex graph; the program in the Hour 2 marking-time activity prints exactly
+that queue. The other three items are a code review with no program output.
 
 </details>
 
@@ -1529,8 +2385,79 @@ unreachable”, and “graph with a cycle” on a graph of your choice.
 - Cycle: the triangle `0-1-2-0` from `0` to `2` returns the one-edge path
   `[0, 2]`, and the traversal terminates because of the visited set.
 
-For each case, state the expected result before running the implementation. This
-is a test plan with no required terminal output.
+For each case, state the expected result before running the implementation.
+This complete program checks all three:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <optional>
+#include <queue>
+#include <string>
+#include <vector>
+
+using Graph = std::vector<std::vector<int>>;
+
+std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
+                                             int goal) {
+  constexpr int kUnseen = -1;
+  std::vector<int> parent(graph.size(), kUnseen);
+  std::queue<int> frontier;
+
+  parent.at(start) = start;
+  frontier.push(start);
+
+  while (!frontier.empty()) {
+    int current = frontier.front();
+    frontier.pop();
+
+    if (current == goal) break;
+
+    for (int next : graph.at(current)) {
+      if (parent.at(next) == kUnseen) {
+        parent.at(next) = current; /* mark before enqueue */
+        frontier.push(next);
+      }
+    }
+  }
+
+  if (parent.at(goal) == kUnseen) return std::nullopt;
+
+  std::vector<int> path;
+  for (int vertex = goal;; vertex = parent.at(vertex)) {
+    path.push_back(vertex);
+    if (vertex == start) break;
+  }
+  std::reverse(path.begin(), path.end());
+  return path;
+}
+
+void Report(const std::string& name, const Graph& graph, int start, int goal) {
+  std::cout << name << ':';
+  if (const auto path = ShortestPath(graph, start, goal)) {
+    for (const int vertex : *path) {
+      std::cout << ' ' << vertex;
+    }
+  } else {
+    std::cout << " no path";
+  }
+  std::cout << '\n';
+}
+
+int main() {
+  Report("start equals goal", Graph{{1}, {0}}, 0, 0);
+  Report("goal unreachable", Graph{{}, {}}, 0, 1);
+  Report("triangle 0 to 2", Graph{{1, 2}, {0, 2}, {0, 1}}, 0, 2);
+}
+```
+
+Terminal output:
+
+```text
+start equals goal: 0
+goal unreachable: no path
+triangle 0 to 2: 0 2
+```
 
 </details>
 
@@ -1562,6 +2489,160 @@ asserts the invariant for every successor and that consecutive states are
 connected by a legal action covers the contract. Reject a negative capacity at
 the boundary; return no value for an unreachable target such as `(4, 6)` with
 target `5`. The solver prints nothing; only the formatter does.
+
+A complete program:
+
+```cpp
+#include <algorithm>
+#include <cstddef>
+#include <iostream>
+#include <map>
+#include <optional>
+#include <queue>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+struct State {
+  int a;
+  int b;
+
+  bool operator<(const State& other) const {
+    if (a != other.a) {
+      return a < other.a;
+    }
+    return b < other.b;
+  }
+};
+
+struct Transition {
+  State state;
+  std::string action;
+};
+
+std::vector<Transition> Successors(State state, int cap_a, int cap_b) {
+  if (cap_a < 0 || cap_b < 0 || state.a < 0 || state.a > cap_a || state.b < 0 ||
+      state.b > cap_b) {
+    throw std::invalid_argument{"invalid jug state or capacity"};
+  }
+
+  std::vector<Transition> result{{{cap_a, state.b}, "fill A"},
+                                 {{state.a, cap_b}, "fill B"},
+                                 {{0, state.b}, "empty A"},
+                                 {{state.a, 0}, "empty B"}};
+
+  const int a_to_b = std::min(state.a, cap_b - state.b);
+  result.push_back({{state.a - a_to_b, state.b + a_to_b}, "pour A into B"});
+
+  const int b_to_a = std::min(state.b, cap_a - state.a);
+  result.push_back({{state.a + b_to_a, state.b - b_to_a}, "pour B into A"});
+  return result;
+}
+
+struct SolutionStep {
+  State state;
+  std::string action;
+};
+
+struct ParentRecord {
+  std::optional<State> parent;
+  std::string action;
+};
+
+bool IsGoal(State state, int target) {
+  return state.a == target || state.b == target;
+}
+
+// Returns no value for a valid but unreachable target.
+std::optional<std::vector<SolutionStep>> Solve(int cap_a, int cap_b,
+                                               int target) {
+  if (cap_a <= 0 || cap_b <= 0 || target < 0) {
+    throw std::invalid_argument{"invalid capacity or target"};
+  }
+  const State start{0, 0};
+  std::map<State, ParentRecord> discovered;
+  discovered.emplace(start, ParentRecord{std::nullopt, "start"});
+  std::queue<State> frontier;
+  frontier.push(start);
+  while (!frontier.empty()) {
+    const State current = frontier.front();
+    frontier.pop();
+    if (IsGoal(current, target)) {
+      std::vector<SolutionStep> steps;
+      for (State cursor = current;;) {
+        const ParentRecord& record = discovered.at(cursor);
+        steps.push_back({cursor, record.action});
+        if (!record.parent) break;
+        cursor = *record.parent;
+      }
+      std::reverse(steps.begin(), steps.end());
+      return steps;
+    }
+    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
+      if (discovered
+              .emplace(transition.state,
+                       ParentRecord{current, transition.action})
+              .second) {
+        frontier.push(transition.state);
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+// Only the formatter prints; Solve returns data.
+void PrintSolution(const std::vector<SolutionStep>& steps) {
+  for (const SolutionStep& step : steps) {
+    std::cout << step.action << " (" << step.state.a << ',' << step.state.b
+              << ")\n";
+  }
+}
+
+// Every consecutive pair must be connected by the recorded legal action.
+bool IsLegalPath(const std::vector<SolutionStep>& steps, int cap_a, int cap_b) {
+  for (std::size_t i = 1; i < steps.size(); ++i) {
+    bool found = false;
+    for (const Transition& transition :
+         Successors(steps[i - 1].state, cap_a, cap_b)) {
+      found = found || (transition.action == steps[i].action &&
+                        transition.state.a == steps[i].state.a &&
+                        transition.state.b == steps[i].state.b);
+    }
+    if (!found) return false;
+  }
+  return true;
+}
+
+int main() {
+  const auto steps = Solve(3, 5, 4);
+  PrintSolution(*steps);
+  std::cout << "entries = " << steps->size()
+            << ", legal path = " << std::boolalpha << IsLegalPath(*steps, 3, 5)
+            << '\n';
+  std::cout << "(4, 6) target 5: " << (Solve(4, 6, 5) ? "found" : "no solution")
+            << '\n';
+  try {
+    (void)Solve(-3, 5, 4);
+  } catch (const std::invalid_argument& error) {
+    std::cout << "negative capacity: rejected (" << error.what() << ")\n";
+  }
+}
+```
+
+Terminal output:
+
+```text
+start (0,0)
+fill B (0,5)
+pour B into A (3,2)
+empty A (0,2)
+pour B into A (2,0)
+fill B (2,5)
+pour B into A (3,4)
+entries = 7, legal path = true
+(4, 6) target 5: no solution
+negative capacity: rejected (invalid capacity or target)
+```
 
 </details>
 
@@ -1596,8 +2677,73 @@ For example, a tower cooldown can be modeled as `Cooldown{remaining}` with
 after `Update(1.0)` with remaining `0.5`, `TryFire()` is true. Boundary: remaining
 exactly `0` allows firing; `Update(0)` leaves the state unchanged. Impossible:
 negative seconds or a negative initial cooldown is rejected at the boundary. The
-graphics code only forwards frame time and displays the result. This is a model
-and test design; no terminal output is implied.
+graphics code only forwards frame time and displays the result.
+
+A complete program:
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <stdexcept>
+
+// Model only: no window, timer, or graphics type appears here.
+class Cooldown {
+ public:
+  explicit Cooldown(double remaining) : remaining_{remaining} {
+    if (remaining < 0) throw std::invalid_argument{"negative cooldown"};
+  }
+
+  void Update(double seconds) {
+    if (seconds < 0) throw std::invalid_argument{"negative seconds"};
+    remaining_ = std::max(0.0, remaining_ - seconds);
+  }
+
+  // Reports whether firing is allowed now.
+  bool TryFire() const {
+    return remaining_ == 0.0;
+  }
+  double Remaining() const {
+    return remaining_;
+  }
+
+ private:
+  double remaining_;
+};
+
+int main() {
+  std::cout << std::boolalpha;
+
+  Cooldown normal{0.5};
+  normal.Update(1.0);
+  std::cout << "normal: " << normal.TryFire() << '\n';
+
+  Cooldown ready{0.0};
+  Cooldown waiting{0.5};
+  waiting.Update(0.0);
+  std::cout << "boundary: " << ready.TryFire() << ", Update(0) keeps "
+            << waiting.Remaining() << '\n';
+
+  try {
+    waiting.Update(-1.0);
+  } catch (const std::invalid_argument& error) {
+    std::cout << "impossible: " << error.what() << " rejected\n";
+  }
+  try {
+    Cooldown broken{-1.0};
+  } catch (const std::invalid_argument& error) {
+    std::cout << "impossible: " << error.what() << " rejected\n";
+  }
+}
+```
+
+Terminal output:
+
+```text
+normal: true
+boundary: true, Update(0) keeps 0.5
+impossible: negative seconds rejected
+impossible: negative cooldown rejected
+```
 
 </details>
 
@@ -1710,7 +2856,97 @@ BFS returns the one-edge path `A-C` because it minimizes edge count, but its cos
 is 10. The cheapest path is `A-B-C` with cost 2. Dijkstra's priority queue
 finalizes a vertex only when no cheaper route can arrive, so it chooses `A-B-C`.
 Marking vertices at first discovery, which is correct for BFS, would also fix the
-cost too early here. This is a counterexample; no terminal output.
+cost too early here.
+
+A complete program:
+
+```cpp
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <utility>
+#include <vector>
+
+// graph[u] lists (v, cost); A=0, B=1, C=2, undirected.
+using WeightedGraph = std::vector<std::vector<std::pair<int, int>>>;
+
+int PathCost(const WeightedGraph& graph, const std::vector<int>& parent,
+             int goal) {
+  int cost = 0;
+  for (int vertex = goal; parent[vertex] != vertex; vertex = parent[vertex]) {
+    for (const auto& [neighbor, weight] : graph[parent[vertex]]) {
+      if (neighbor == vertex) cost += weight;
+    }
+  }
+  return cost;
+}
+
+void PrintPath(const char* name, const WeightedGraph& graph,
+               const std::vector<int>& parent, int goal) {
+  std::vector<char> reversed;
+  for (int vertex = goal;; vertex = parent[vertex]) {
+    reversed.push_back(static_cast<char>('A' + vertex));
+    if (parent[vertex] == vertex) break;
+  }
+  std::cout << name << ':';
+  for (auto it = reversed.rbegin(); it != reversed.rend(); ++it) {
+    std::cout << ' ' << *it;
+  }
+  std::cout << " (cost " << PathCost(graph, parent, goal) << ")\n";
+}
+
+int main() {
+  const WeightedGraph graph{
+      {{1, 1}, {2, 10}}, {{0, 1}, {2, 1}}, {{0, 10}, {1, 1}}};
+
+  // BFS ignores the weights and marks at discovery.
+  std::vector<int> bfs_parent(graph.size(), -1);
+  std::queue<int> frontier;
+  bfs_parent[0] = 0;
+  frontier.push(0);
+  while (!frontier.empty()) {
+    const int current = frontier.front();
+    frontier.pop();
+    for (const auto& [neighbor, weight] : graph[current]) {
+      (void)weight;
+      if (bfs_parent[neighbor] == -1) {
+        bfs_parent[neighbor] = current;
+        frontier.push(neighbor);
+      }
+    }
+  }
+  PrintPath("BFS", graph, bfs_parent, 2);
+
+  // Dijkstra: a cost may still improve until the vertex is popped.
+  std::vector<int> best(graph.size(), -1);
+  std::vector<int> parent(graph.size(), -1);
+  using Entry = std::pair<int, int>;  // (cost, vertex)
+  std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> queue;
+  best[0] = 0;
+  parent[0] = 0;
+  queue.push({0, 0});
+  while (!queue.empty()) {
+    const auto [cost, vertex] = queue.top();
+    queue.pop();
+    if (cost != best[vertex]) continue;  // stale entry
+    for (const auto& [neighbor, weight] : graph[vertex]) {
+      if (best[neighbor] == -1 || cost + weight < best[neighbor]) {
+        best[neighbor] = cost + weight;
+        parent[neighbor] = vertex;
+        queue.push({best[neighbor], neighbor});
+      }
+    }
+  }
+  PrintPath("Dijkstra", graph, parent, 2);
+}
+```
+
+Terminal output:
+
+```text
+BFS: A C (cost 10)
+Dijkstra: A B C (cost 2)
+```
 
 </details>
 
