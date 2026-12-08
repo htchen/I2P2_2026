@@ -770,55 +770,72 @@ negative radius: rejected
 
 ```cpp
 #include <algorithm>
+#include <cstddef>
 #include <iostream>
 #include <optional>
 #include <queue>
+#include <stdexcept>
 #include <vector>
 
 using Graph = std::vector<std::vector<int>>;
 
-std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
-                                             int goal) {
-  constexpr int kUnseen = -1;
-  std::vector<int> parent(graph.size(), kUnseen);
-  std::queue<int> frontier;
+constexpr int kUnseen = -1;  // parent of a vertex not yet discovered
 
-  parent.at(start) = start;
-  frontier.push(start);
-
-  while (!frontier.empty()) {
-    int current = frontier.front();
-    frontier.pop();
-
-    if (current == goal) break;
-
-    for (int next : graph.at(current)) {
-      if (parent.at(next) == kUnseen) {
-        parent.at(next) = current; /* mark before enqueue */
-        frontier.push(next);
-      }
-    }
+void CheckVertex(const Graph& graph, int vertex) {
+  if (vertex < 0 || static_cast<std::size_t>(vertex) >= graph.size()) {
+    throw std::out_of_range{"vertex outside graph"};
   }
+}
 
-  if (parent.at(goal) == kUnseen) return std::nullopt;
-
-  std::vector<int> path;
-  for (int vertex = goal;; vertex = parent.at(vertex)) {
-    path.push_back(vertex);
-    if (vertex == start) break;
+// Walks parent links back from goal to start, then reverses the result.
+std::vector<int> ReconstructPath(const std::vector<int>& parent, int start,
+                                 int goal) {
+  std::vector<int> path{goal};
+  while (path.back() != start) {
+    path.push_back(parent.at(path.back()));
   }
   std::reverse(path.begin(), path.end());
   return path;
 }
 
+std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
+                                             int goal) {
+  CheckVertex(graph, start);
+  CheckVertex(graph, goal);
+
+  std::vector<int> parent(graph.size(), kUnseen);
+  std::queue<int> frontier;
+  parent.at(start) = start;  // discovered, with no predecessor
+  frontier.push(start);
+
+  while (!frontier.empty()) {
+    const int current = frontier.front();
+    frontier.pop();
+    if (current == goal) {
+      return ReconstructPath(parent, start, goal);
+    }
+    for (const int next : graph.at(current)) {
+      if (parent.at(next) == kUnseen) {
+        parent.at(next) = current;  // mark before enqueue
+        frontier.push(next);
+      }
+    }
+  }
+  return std::nullopt;  // every reachable vertex was processed
+}
+
+char VertexName(int vertex) {
+  return static_cast<char>('A' + vertex);
+}
+
 void PrintPath(const Graph& graph, int start, int goal) {
   if (const auto path = ShortestPath(graph, start, goal)) {
     for (const int vertex : *path) {
-      std::cout << static_cast<char>('A' + vertex);
+      std::cout << VertexName(vertex);
     }
     std::cout << " (" << path->size() - 1 << " edges)\n";
   } else {
-    std::cout << "no path to " << static_cast<char>('A' + goal) << '\n';
+    std::cout << "no path to " << VertexName(goal) << '\n';
   }
 }
 
@@ -827,6 +844,11 @@ int main() {
   const Graph graph{{1, 2}, {0, 3, 4}, {0, 4, 5}, {1}, {1, 2}, {2}, {}};
   PrintPath(graph, 0, 0);  // start == goal: a valid zero-edge path
   PrintPath(graph, 0, 6);  // expected absence
+  try {
+    PrintPath(graph, 0, 9);  // invalid input, not absence
+  } catch (const std::out_of_range& error) {
+    std::cout << "rejected: " << error.what() << '\n';
+  }
 }
 ```
 
@@ -835,11 +857,18 @@ Output:
 ```text
 A (0 edges)
 no path to G
+rejected: vertex outside graph
 ```
+
+The function has three boundaries. `CheckVertex` rejects invalid input, the BFS
+loop discovers vertices layer by layer, and `ReconstructPath` turns parent links
+into an ordered path. The search returns as soon as `goal` leaves the queue,
+because its parent was fixed when it was first discovered.
 
 As established in the Week 11 lecture notes, the optional result distinguishes
 “no path exists” from every valid path, including one that starts at vertex
-zero or uses zero edges because `start == goal`.
+zero or uses zero edges because `start == goal`. An invalid vertex is a
+different failure: it throws, so `std::nullopt` keeps exactly one meaning.
 
 BFS processes vertices in nondecreasing distance from `start`. The first time a
 vertex is discovered, its parent therefore defines a shortest path.
@@ -857,45 +886,58 @@ A complete program:
 
 ```cpp
 #include <algorithm>
+#include <cstddef>
 #include <iostream>
 #include <optional>
 #include <queue>
+#include <stdexcept>
 #include <vector>
 
 using Graph = std::vector<std::vector<int>>;
 
+constexpr int kUnseen = -1;  // parent of a vertex not yet discovered
+
+void CheckVertex(const Graph& graph, int vertex) {
+  if (vertex < 0 || static_cast<std::size_t>(vertex) >= graph.size()) {
+    throw std::out_of_range{"vertex outside graph"};
+  }
+}
+
+// Walks parent links back from goal to start, then reverses the result.
+std::vector<int> ReconstructPath(const std::vector<int>& parent, int start,
+                                 int goal) {
+  std::vector<int> path{goal};
+  while (path.back() != start) {
+    path.push_back(parent.at(path.back()));
+  }
+  std::reverse(path.begin(), path.end());
+  return path;
+}
+
 std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
                                              int goal) {
-  constexpr int kUnseen = -1;
+  CheckVertex(graph, start);
+  CheckVertex(graph, goal);
+
   std::vector<int> parent(graph.size(), kUnseen);
   std::queue<int> frontier;
-
-  parent.at(start) = start;
+  parent.at(start) = start;  // discovered, with no predecessor
   frontier.push(start);
 
   while (!frontier.empty()) {
-    int current = frontier.front();
+    const int current = frontier.front();
     frontier.pop();
-
-    if (current == goal) break;
-
-    for (int next : graph.at(current)) {
+    if (current == goal) {
+      return ReconstructPath(parent, start, goal);
+    }
+    for (const int next : graph.at(current)) {
       if (parent.at(next) == kUnseen) {
-        parent.at(next) = current; /* mark before enqueue */
+        parent.at(next) = current;  // mark before enqueue
         frontier.push(next);
       }
     }
   }
-
-  if (parent.at(goal) == kUnseen) return std::nullopt;
-
-  std::vector<int> path;
-  for (int vertex = goal;; vertex = parent.at(vertex)) {
-    path.push_back(vertex);
-    if (vertex == start) break;
-  }
-  std::reverse(path.begin(), path.end());
-  return path;
+  return std::nullopt;  // every reachable vertex was processed
 }
 
 int main() {
@@ -2397,46 +2439,59 @@ This complete program checks all three:
 
 ```cpp
 #include <algorithm>
+#include <cstddef>
 #include <iostream>
 #include <optional>
 #include <queue>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 using Graph = std::vector<std::vector<int>>;
 
+constexpr int kUnseen = -1;  // parent of a vertex not yet discovered
+
+void CheckVertex(const Graph& graph, int vertex) {
+  if (vertex < 0 || static_cast<std::size_t>(vertex) >= graph.size()) {
+    throw std::out_of_range{"vertex outside graph"};
+  }
+}
+
+// Walks parent links back from goal to start, then reverses the result.
+std::vector<int> ReconstructPath(const std::vector<int>& parent, int start,
+                                 int goal) {
+  std::vector<int> path{goal};
+  while (path.back() != start) {
+    path.push_back(parent.at(path.back()));
+  }
+  std::reverse(path.begin(), path.end());
+  return path;
+}
+
 std::optional<std::vector<int>> ShortestPath(const Graph& graph, int start,
                                              int goal) {
-  constexpr int kUnseen = -1;
+  CheckVertex(graph, start);
+  CheckVertex(graph, goal);
+
   std::vector<int> parent(graph.size(), kUnseen);
   std::queue<int> frontier;
-
-  parent.at(start) = start;
+  parent.at(start) = start;  // discovered, with no predecessor
   frontier.push(start);
 
   while (!frontier.empty()) {
-    int current = frontier.front();
+    const int current = frontier.front();
     frontier.pop();
-
-    if (current == goal) break;
-
-    for (int next : graph.at(current)) {
+    if (current == goal) {
+      return ReconstructPath(parent, start, goal);
+    }
+    for (const int next : graph.at(current)) {
       if (parent.at(next) == kUnseen) {
-        parent.at(next) = current; /* mark before enqueue */
+        parent.at(next) = current;  // mark before enqueue
         frontier.push(next);
       }
     }
   }
-
-  if (parent.at(goal) == kUnseen) return std::nullopt;
-
-  std::vector<int> path;
-  for (int vertex = goal;; vertex = parent.at(vertex)) {
-    path.push_back(vertex);
-    if (vertex == start) break;
-  }
-  std::reverse(path.begin(), path.end());
-  return path;
+  return std::nullopt;  // every reachable vertex was processed
 }
 
 void Report(const std::string& name, const Graph& graph, int start, int goal) {

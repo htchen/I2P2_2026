@@ -80,6 +80,18 @@ def component_sizes(graph: Graph) -> list[int]:
     return sizes
 
 
+def reconstruct_path(
+    parent: list[Optional[int]], start: int, goal: int
+) -> list[int]:
+    path = [goal]
+    while path[-1] != start:
+        previous = parent[path[-1]]
+        assert previous is not None
+        path.append(previous)
+    path.reverse()
+    return path
+
+
 def shortest_path(
     graph: Graph, start: int, goal: int
 ) -> Optional[list[int]]:
@@ -88,29 +100,17 @@ def shortest_path(
     parent: list[Optional[int]] = [None] * len(graph)
     parent[start] = start
     frontier = deque([start])
+
     while frontier:
         current = frontier.popleft()
         if current == goal:
-            break
+            return reconstruct_path(parent, start, goal)
         for next_vertex in graph[current]:
             validate_vertex(graph, next_vertex)
             if parent[next_vertex] is None:
                 parent[next_vertex] = current
                 frontier.append(next_vertex)
-    if parent[goal] is None:
-        return None
-
-    path = []
-    vertex = goal
-    while True:
-        path.append(vertex)
-        if vertex == start:
-            break
-        previous = parent[vertex]
-        assert previous is not None
-        vertex = previous
-    path.reverse()
-    return path
+    return None
 
 
 def multi_source_distances(

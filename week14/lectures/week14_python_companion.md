@@ -164,6 +164,18 @@ from collections import deque
 from typing import Optional
 
 
+def reconstruct_path(
+    parent: list[Optional[int]], start: int, goal: int
+) -> list[int]:
+    path = [goal]
+    while path[-1] != start:
+        previous = parent[path[-1]]
+        assert previous is not None
+        path.append(previous)
+    path.reverse()
+    return path
+
+
 def shortest_path(
     graph: Graph, start: int, goal: int
 ) -> Optional[list[int]]:
@@ -176,27 +188,13 @@ def shortest_path(
     while frontier:
         current = frontier.popleft()
         if current == goal:
-            break
+            return reconstruct_path(parent, start, goal)
         for next_vertex in graph[current]:
             validate_vertex(graph, next_vertex)
             if parent[next_vertex] is None:
                 parent[next_vertex] = current
                 frontier.append(next_vertex)
-
-    if parent[goal] is None:
-        return None
-
-    path = []
-    vertex = goal
-    while True:
-        path.append(vertex)
-        if vertex == start:
-            break
-        previous = parent[vertex]
-        assert previous is not None
-        vertex = previous
-    path.reverse()
-    return path
+    return None
 ```
 
 `None` plays the absence role of `std::nullopt`; `Optional[list[int]]` records
