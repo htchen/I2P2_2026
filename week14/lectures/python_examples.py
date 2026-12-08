@@ -246,6 +246,19 @@ def is_valid_state(state: State, cap_a: int, cap_b: int) -> bool:
     return 0 <= state.a <= cap_a and 0 <= state.b <= cap_b
 
 
+def reconstruct_steps(
+    discovered: dict[State, tuple[Optional[State], str]], goal: State
+) -> list[SolutionStep]:
+    steps: list[SolutionStep] = []
+    cursor: Optional[State] = goal
+    while cursor is not None:
+        parent, action = discovered[cursor]
+        steps.append(SolutionStep(cursor, action))
+        cursor = parent  # None after the start state
+    steps.reverse()
+    return steps
+
+
 def shortest_jug_solution(
     cap_a: int, cap_b: int, target: int
 ) -> Optional[list[SolutionStep]]:
@@ -259,15 +272,7 @@ def shortest_jug_solution(
     while frontier:
         current = frontier.popleft()
         if current.a == target or current.b == target:
-            reversed_path: list[SolutionStep] = []
-            cursor = current
-            while True:
-                parent, action = discovered[cursor]
-                reversed_path.append(SolutionStep(cursor, action))
-                if parent is None:
-                    break
-                cursor = parent
-            return list(reversed(reversed_path))
+            return reconstruct_steps(discovered, current)
         for transition in successors(current, cap_a, cap_b):
             if transition.state not in discovered:
                 discovered[transition.state] = (current, transition.action)

@@ -182,6 +182,24 @@ struct ParentRecord {
   std::string action;
 };
 
+static bool IsGoal(State state, int target) {
+  return state.a == target || state.b == target;
+}
+
+// Follows parent records back from the goal, then reverses them.
+static std::vector<SolutionStep> ReconstructSteps(
+    const std::map<State, ParentRecord>& discovered, State goal) {
+  std::vector<SolutionStep> steps;
+  std::optional<State> cursor = goal;
+  while (cursor) {
+    const ParentRecord& record = discovered.at(*cursor);
+    steps.push_back({*cursor, record.action});
+    cursor = record.parent;  // empty after the start state
+  }
+  std::reverse(steps.begin(), steps.end());
+  return steps;
+}
+
 static std::optional<std::vector<SolutionStep>> ShortestJugSolution(
     int cap_a, int cap_b, int target) {
   if (cap_a <= 0 || cap_b <= 0 || target < 0 ||
@@ -190,40 +208,24 @@ static std::optional<std::vector<SolutionStep>> ShortestJugSolution(
   }
 
   const State start{0, 0};
-  std::map<State, ParentRecord> discovered;
+  std::map<State, ParentRecord> discovered{{start, {std::nullopt, "start"}}};
   std::queue<State> frontier;
-  discovered.emplace(start, ParentRecord{std::nullopt, "start"});
   frontier.push(start);
 
   while (!frontier.empty()) {
     const State current = frontier.front();
     frontier.pop();
-    if (current.a == target || current.b == target) {
-      std::vector<SolutionStep> reversed;
-      State cursor = current;
-      while (true) {
-        const ParentRecord& record = discovered.at(cursor);
-        reversed.push_back({cursor, record.action});
-        if (!record.parent) {
-          break;
-        }
-        cursor = *record.parent;
-      }
-      std::reverse(reversed.begin(), reversed.end());
-      return reversed;
+    if (IsGoal(current, target)) {
+      return ReconstructSteps(discovered, current);
     }
-
-    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
-      const auto [position, inserted] = discovered.emplace(
-          transition.state,
-          ParentRecord{std::optional<State>{current}, transition.action});
-      (void)position;
-      if (inserted) {
-        frontier.push(transition.state);
+    for (const auto& [next, action] : Successors(current, cap_a, cap_b)) {
+      if (discovered.count(next) == 0) {  // mark before enqueue
+        discovered.emplace(next, ParentRecord{current, action});
+        frontier.push(next);
       }
     }
   }
-  return std::nullopt;
+  return std::nullopt;  // every reachable state was processed
 }
 
 int main() {

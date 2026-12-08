@@ -1885,38 +1885,50 @@ struct ParentRecord {
   std::string action;
 };
 
+bool IsGoal(State state, int target) {
+  return state.a == target || state.b == target;
+}
+
+// Follows parent records back from the goal, then reverses them.
+std::vector<SolutionStep> ReconstructSteps(
+    const std::map<State, ParentRecord>& discovered, State goal) {
+  std::vector<SolutionStep> steps;
+  std::optional<State> cursor = goal;
+  while (cursor) {
+    const ParentRecord& record = discovered.at(*cursor);
+    steps.push_back({*cursor, record.action});
+    cursor = record.parent;  // empty after the start state
+  }
+  std::reverse(steps.begin(), steps.end());
+  return steps;
+}
+
+// Returns no value for a valid but unreachable target.
 std::optional<std::vector<SolutionStep>> Solve(int cap_a, int cap_b,
                                                int target) {
+  if (cap_a <= 0 || cap_b <= 0 || target < 0) {
+    throw std::invalid_argument{"invalid capacity or target"};
+  }
+
   const State start{0, 0};
-  std::map<State, ParentRecord> discovered;
-  discovered.emplace(start, ParentRecord{std::nullopt, "start"});
+  std::map<State, ParentRecord> discovered{{start, {std::nullopt, "start"}}};
   std::queue<State> frontier;
   frontier.push(start);
+
   while (!frontier.empty()) {
     const State current = frontier.front();
     frontier.pop();
-    if (current.a == target || current.b == target) {
-      std::vector<SolutionStep> steps;
-      for (State cursor = current;;) {
-        const ParentRecord& record = discovered.at(cursor);
-        steps.push_back({cursor, record.action});
-        if (!record.parent) break;
-        cursor = *record.parent;
-      }
-      std::reverse(steps.begin(), steps.end());
-      return steps;
+    if (IsGoal(current, target)) {
+      return ReconstructSteps(discovered, current);
     }
-    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
-      // emplace does nothing if the state was already discovered.
-      if (discovered
-              .emplace(transition.state,
-                       ParentRecord{current, transition.action})
-              .second) {
-        frontier.push(transition.state);
+    for (const auto& [next, action] : Successors(current, cap_a, cap_b)) {
+      if (discovered.count(next) == 0) {  // mark before enqueue
+        discovered.emplace(next, ParentRecord{current, action});
+        frontier.push(next);
       }
     }
   }
-  return std::nullopt;
+  return std::nullopt;  // every reachable state was processed
 }
 
 int main() {
@@ -1946,8 +1958,14 @@ time, and the list on the right highlights the current parent-chain step.
 
 ![Animated Water Jugs solution for capacities 3 and 5 and target 1: start (0,0), fill A (3,0), pour A into B (0,3), fill A (3,3), pour A into B (1,5)](figures/water_jugs_target1.svg)
 
+`Solve` has the same three boundaries as `ShortestPath`: it rejects malformed
+capacities or targets, runs BFS until a goal state leaves the queue, and hands
+reconstruction to `ReconstructSteps`. The `discovered.count(next) == 0` test is
+the visited check, written the same way as `parent[next] == kUnseen` in Hour 2.
+
 At first discovery, store both the predecessor and the action from that
-predecessor. The start state has no parent and uses a label such as `"start"`.
+predecessor. The start state has no parent and uses a label such as `"start"`;
+its empty `std::optional` is what ends the reconstruction loop.
 Following parents backward and then reversing the collected `SolutionStep`
 objects can explain “fill the 5-liter jug” rather than printing only coordinate
 pairs. Explainable paths help both demos and successor debugging.
@@ -2019,38 +2037,50 @@ struct ParentRecord {
   std::string action;
 };
 
+bool IsGoal(State state, int target) {
+  return state.a == target || state.b == target;
+}
+
+// Follows parent records back from the goal, then reverses them.
+std::vector<SolutionStep> ReconstructSteps(
+    const std::map<State, ParentRecord>& discovered, State goal) {
+  std::vector<SolutionStep> steps;
+  std::optional<State> cursor = goal;
+  while (cursor) {
+    const ParentRecord& record = discovered.at(*cursor);
+    steps.push_back({*cursor, record.action});
+    cursor = record.parent;  // empty after the start state
+  }
+  std::reverse(steps.begin(), steps.end());
+  return steps;
+}
+
+// Returns no value for a valid but unreachable target.
 std::optional<std::vector<SolutionStep>> Solve(int cap_a, int cap_b,
                                                int target) {
+  if (cap_a <= 0 || cap_b <= 0 || target < 0) {
+    throw std::invalid_argument{"invalid capacity or target"};
+  }
+
   const State start{0, 0};
-  std::map<State, ParentRecord> discovered;
-  discovered.emplace(start, ParentRecord{std::nullopt, "start"});
+  std::map<State, ParentRecord> discovered{{start, {std::nullopt, "start"}}};
   std::queue<State> frontier;
   frontier.push(start);
+
   while (!frontier.empty()) {
     const State current = frontier.front();
     frontier.pop();
-    if (current.a == target || current.b == target) {
-      std::vector<SolutionStep> steps;
-      for (State cursor = current;;) {
-        const ParentRecord& record = discovered.at(cursor);
-        steps.push_back({cursor, record.action});
-        if (!record.parent) break;
-        cursor = *record.parent;
-      }
-      std::reverse(steps.begin(), steps.end());
-      return steps;
+    if (IsGoal(current, target)) {
+      return ReconstructSteps(discovered, current);
     }
-    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
-      // emplace does nothing if the state was already discovered.
-      if (discovered
-              .emplace(transition.state,
-                       ParentRecord{current, transition.action})
-              .second) {
-        frontier.push(transition.state);
+    for (const auto& [next, action] : Successors(current, cap_a, cap_b)) {
+      if (discovered.count(next) == 0) {  // mark before enqueue
+        discovered.emplace(next, ParentRecord{current, action});
+        frontier.push(next);
       }
     }
   }
-  return std::nullopt;
+  return std::nullopt;  // every reachable state was processed
 }
 
 int main() {
@@ -2165,38 +2195,50 @@ struct ParentRecord {
   std::string action;
 };
 
+bool IsGoal(State state, int target) {
+  return state.a == target || state.b == target;
+}
+
+// Follows parent records back from the goal, then reverses them.
+std::vector<SolutionStep> ReconstructSteps(
+    const std::map<State, ParentRecord>& discovered, State goal) {
+  std::vector<SolutionStep> steps;
+  std::optional<State> cursor = goal;
+  while (cursor) {
+    const ParentRecord& record = discovered.at(*cursor);
+    steps.push_back({*cursor, record.action});
+    cursor = record.parent;  // empty after the start state
+  }
+  std::reverse(steps.begin(), steps.end());
+  return steps;
+}
+
+// Returns no value for a valid but unreachable target.
 std::optional<std::vector<SolutionStep>> Solve(int cap_a, int cap_b,
                                                int target) {
+  if (cap_a <= 0 || cap_b <= 0 || target < 0) {
+    throw std::invalid_argument{"invalid capacity or target"};
+  }
+
   const State start{0, 0};
-  std::map<State, ParentRecord> discovered;
-  discovered.emplace(start, ParentRecord{std::nullopt, "start"});
+  std::map<State, ParentRecord> discovered{{start, {std::nullopt, "start"}}};
   std::queue<State> frontier;
   frontier.push(start);
+
   while (!frontier.empty()) {
     const State current = frontier.front();
     frontier.pop();
-    if (current.a == target || current.b == target) {
-      std::vector<SolutionStep> steps;
-      for (State cursor = current;;) {
-        const ParentRecord& record = discovered.at(cursor);
-        steps.push_back({cursor, record.action});
-        if (!record.parent) break;
-        cursor = *record.parent;
-      }
-      std::reverse(steps.begin(), steps.end());
-      return steps;
+    if (IsGoal(current, target)) {
+      return ReconstructSteps(discovered, current);
     }
-    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
-      // emplace does nothing if the state was already discovered.
-      if (discovered
-              .emplace(transition.state,
-                       ParentRecord{current, transition.action})
-              .second) {
-        frontier.push(transition.state);
+    for (const auto& [next, action] : Successors(current, cap_a, cap_b)) {
+      if (discovered.count(next) == 0) {  // mark before enqueue
+        discovered.emplace(next, ParentRecord{current, action});
+        frontier.push(next);
       }
     }
   }
-  return std::nullopt;
+  return std::nullopt;  // every reachable state was processed
 }
 
 int main() {
@@ -2615,41 +2657,46 @@ bool IsGoal(State state, int target) {
   return state.a == target || state.b == target;
 }
 
+// Follows parent records back from the goal, then reverses them.
+std::vector<SolutionStep> ReconstructSteps(
+    const std::map<State, ParentRecord>& discovered, State goal) {
+  std::vector<SolutionStep> steps;
+  std::optional<State> cursor = goal;
+  while (cursor) {
+    const ParentRecord& record = discovered.at(*cursor);
+    steps.push_back({*cursor, record.action});
+    cursor = record.parent;  // empty after the start state
+  }
+  std::reverse(steps.begin(), steps.end());
+  return steps;
+}
+
 // Returns no value for a valid but unreachable target.
 std::optional<std::vector<SolutionStep>> Solve(int cap_a, int cap_b,
                                                int target) {
   if (cap_a <= 0 || cap_b <= 0 || target < 0) {
     throw std::invalid_argument{"invalid capacity or target"};
   }
+
   const State start{0, 0};
-  std::map<State, ParentRecord> discovered;
-  discovered.emplace(start, ParentRecord{std::nullopt, "start"});
+  std::map<State, ParentRecord> discovered{{start, {std::nullopt, "start"}}};
   std::queue<State> frontier;
   frontier.push(start);
+
   while (!frontier.empty()) {
     const State current = frontier.front();
     frontier.pop();
     if (IsGoal(current, target)) {
-      std::vector<SolutionStep> steps;
-      for (State cursor = current;;) {
-        const ParentRecord& record = discovered.at(cursor);
-        steps.push_back({cursor, record.action});
-        if (!record.parent) break;
-        cursor = *record.parent;
-      }
-      std::reverse(steps.begin(), steps.end());
-      return steps;
+      return ReconstructSteps(discovered, current);
     }
-    for (const Transition& transition : Successors(current, cap_a, cap_b)) {
-      if (discovered
-              .emplace(transition.state,
-                       ParentRecord{current, transition.action})
-              .second) {
-        frontier.push(transition.state);
+    for (const auto& [next, action] : Successors(current, cap_a, cap_b)) {
+      if (discovered.count(next) == 0) {  // mark before enqueue
+        discovered.emplace(next, ParentRecord{current, action});
+        frontier.push(next);
       }
     }
   }
-  return std::nullopt;
+  return std::nullopt;  // every reachable state was processed
 }
 
 // Only the formatter prints; Solve returns data.
