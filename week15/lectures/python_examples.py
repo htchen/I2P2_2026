@@ -82,10 +82,23 @@ def solve_river(
 def shortest_cost(
     graph: list[list[tuple[int, int]]], start: int, goal: int
 ) -> Optional[int]:
-    """Dijkstra with heapq; returns None when the goal is unreachable."""
+    """Dijkstra with heapq; returns None when the goal is unreachable.
+
+    Every edge is validated before the search, as the C++ starter requires.
+    Checking edges only while expanding would miss those beyond the goal,
+    because the search returns as soon as the goal is popped.
+    """
     vertex_count = len(graph)
     if not (0 <= start < vertex_count and 0 <= goal < vertex_count):
         raise IndexError("vertex outside graph")
+    for edges in graph:
+        for neighbor, weight in edges:
+            # Without this range check, graph[-1] would silently mean the
+            # last vertex.
+            if not 0 <= neighbor < vertex_count:
+                raise IndexError("edge leads outside graph")
+            if weight < 0:
+                raise ValueError("negative edge cost")
     best: dict[int, int] = {start: 0}
     frontier = [(0, start)]  # heapq is a min-heap of (cost, vertex)
     while frontier:
@@ -95,8 +108,6 @@ def shortest_cost(
         if vertex == goal:
             return cost
         for neighbor, weight in graph[vertex]:
-            if weight < 0:
-                raise ValueError("negative edge cost")
             candidate = cost + weight
             if neighbor not in best or candidate < best[neighbor]:
                 best[neighbor] = candidate
@@ -227,6 +238,19 @@ def main() -> None:
     graph = [[(1, 1), (2, 4)], [(2, 2), (3, 6)], [(3, 3)], []]
     assert shortest_cost(graph, 0, 3) == 6
     assert shortest_cost(graph, 3, 0) is None
+    assert shortest_cost([[(1, 0)], []], 0, 1) == 0  # zero cost is allowed
+    # S=0, G=1, X=2: G is popped before the negative edge X->G is expanded.
+    for invalid, error in [
+        ([[(1, 2), (2, 5)], [], [(1, -10)]], ValueError),
+        ([[(0, -1)]], ValueError),  # start == goal returns before expanding
+        ([[(-1, 1)], [], [(1, 1)]], IndexError),  # -1 must not mean vertex 2
+    ]:
+        try:
+            shortest_cost(invalid, 0, 0 if len(invalid) == 1 else 1)
+        except error:
+            pass
+        else:
+            raise AssertionError(f"invalid graph accepted: {invalid}")
     assert min_crossing_time([1, 2, 5, 10]) == 17
     assert min_crossing_time([2, 4, 5, 10]) == 23
 

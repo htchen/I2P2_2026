@@ -68,6 +68,13 @@ def shortest_cost(graph, start, goal):
 unchanged. Returning `None` plays the role of the starter's `-1` or of
 `std::optional`.
 
+The snippet omits input validation. `python_examples.py` checks every edge
+before the loop, as the C++ starter requires. Checking each edge only while
+expanding a vertex is not enough: the search returns when the goal is popped,
+so an edge it never expands could still be negative. Python also needs an
+explicit range check, because `graph[-1]` silently means the last vertex
+instead of raising an error.
+
 ## Unpacking is binding, not copying
 
 C++ chooses between `auto [x, y]` (copy) and `auto& [x, y]` (reference).
