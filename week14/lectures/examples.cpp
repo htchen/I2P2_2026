@@ -200,10 +200,11 @@ static std::vector<SolutionStep> ReconstructSteps(
   return steps;
 }
 
+// Returns no value for a valid but unreachable target, including one larger
+// than both jugs.
 static std::optional<std::vector<SolutionStep>> ShortestJugSolution(
     int cap_a, int cap_b, int target) {
-  if (cap_a <= 0 || cap_b <= 0 || target < 0 ||
-      target > std::max(cap_a, cap_b)) {
+  if (cap_a <= 0 || cap_b <= 0 || target < 0) {
     throw std::invalid_argument{"invalid jug capacity or target"};
   }
 
@@ -278,7 +279,7 @@ int main() {
     std::cout << step.action << ": (" << step.state.a << ", " << step.state.b
               << ")\n";
   }
-  if (ShortestJugSolution(2, 4, 3)) {
+  if (ShortestJugSolution(2, 4, 3) || ShortestJugSolution(3, 5, 6)) {
     throw std::logic_error{"unreachable jug target was accepted"};
   }
 }

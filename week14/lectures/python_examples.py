@@ -262,7 +262,12 @@ def reconstruct_steps(
 def shortest_jug_solution(
     cap_a: int, cap_b: int, target: int
 ) -> Optional[list[SolutionStep]]:
-    if cap_a <= 0 or cap_b <= 0 or not 0 <= target <= max(cap_a, cap_b):
+    """BFS over jug states; None means a valid but unreachable target.
+
+    A target larger than both jugs is valid input that is never reached, so it
+    returns None, as the C++ Solve does.
+    """
+    if cap_a <= 0 or cap_b <= 0 or target < 0:
         raise ValueError("invalid jug capacity or target")
     start = State(0, 0)
     discovered: dict[State, tuple[Optional[State], str]] = {
@@ -330,6 +335,16 @@ def main() -> None:
     assert solution is not None and solution[-1].state.b == 4
     assert len(solution) == 7 and solution[-1].state == State(3, 4)
     assert shortest_jug_solution(4, 6, 5) is None
+    assert shortest_jug_solution(3, 5, 6) is None  # larger than both jugs
+    for capacities_and_target in [(0, 5, 1), (3, 5, -1)]:
+        try:
+            shortest_jug_solution(*capacities_and_target)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(
+                f"invalid jug input accepted: {capacities_and_target}"
+            )
     try:
         successors(State(4, 0), 3, 5)
     except ValueError:

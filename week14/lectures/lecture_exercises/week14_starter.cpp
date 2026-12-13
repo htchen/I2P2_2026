@@ -116,6 +116,9 @@ std::optional<std::vector<SolutionStep>> ShortestJugSolution(int cap_a,
                                                              int target) {
   // TODO: run BFS from {0, 0}, record parent plus action at discovery time, and
   // reconstruct a shortest explanation when either jug contains target.
+  // Throw std::invalid_argument for a nonpositive capacity or negative target;
+  // return no value for any other unreachable target, even one above both
+  // capacities.
   (void)cap_a;
   (void)cap_b;
   (void)target;
