@@ -114,8 +114,56 @@ static std::optional<std::vector<RiverState>> SolveRiver(
 }
 
 // ---------------------------------------------------------------------------
-// 2. Bridge and torch: a weighted state graph searched with Dijkstra.
+// 2. Dijkstra: an explicit weighted graph, then the bridge-and-torch puzzle.
 // ---------------------------------------------------------------------------
+
+// Directed weighted graph: graph[u] lists (v, cost) pairs.
+using WeightedGraph = std::vector<std::vector<std::pair<int, int>>>;
+
+// Returns the least total cost from start to goal, or -1 if goal is
+// unreachable. Every edge is validated before the search: the loop returns
+// when the goal is popped, so it might never expand a bad edge.
+static int ShortestCost(const WeightedGraph& graph, int start, int goal) {
+  const int vertex_count = static_cast<int>(graph.size());
+  const auto is_vertex = [vertex_count](int vertex) {
+    return 0 <= vertex && vertex < vertex_count;
+  };
+  if (!is_vertex(start) || !is_vertex(goal)) {
+    throw std::invalid_argument{"vertex outside graph"};
+  }
+  for (const auto& edges : graph) {
+    for (const auto& [neighbor, cost] : edges) {
+      if (!is_vertex(neighbor) || cost < 0) {
+        throw std::invalid_argument{"invalid edge"};
+      }
+    }
+  }
+
+  constexpr int kUnreached = -1;
+  std::vector<int> best(graph.size(), kUnreached);
+  using Entry = std::pair<int, int>;  // (cost so far, vertex)
+  std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> frontier;
+  best[start] = 0;
+  frontier.push({0, start});
+  while (!frontier.empty()) {
+    const auto [cost, vertex] = frontier.top();
+    frontier.pop();
+    if (cost != best[vertex]) {
+      continue;  // stale entry
+    }
+    if (vertex == goal) {
+      return cost;  // finalized
+    }
+    for (const auto& [neighbor, edge_cost] : graph[vertex]) {
+      const int candidate = cost + edge_cost;
+      if (best[neighbor] == kUnreached || candidate < best[neighbor]) {
+        best[neighbor] = candidate;
+        frontier.push({candidate, neighbor});
+      }
+    }
+  }
+  return kUnreached;
+}
 
 // Bit i of `far` is 1 when person i has crossed; `torch_far` records the torch.
 struct TorchState {
@@ -339,7 +387,20 @@ int main() {
   std::cout << "4M4C, boat 2: "
             << (SolveRiver({4, 4, 2}) ? "solvable" : "no solution") << '\n';
 
-  // 2. Dijkstra on the bridge-and-torch puzzle.
+  // 2. Dijkstra on the lecture's trace graph (S=0, A=1, B=2, C=3), then on
+  // the bridge-and-torch puzzle.
+  const WeightedGraph trace{{{1, 1}, {2, 4}}, {{2, 2}, {3, 6}}, {{3, 3}}, {}};
+  std::cout << "trace graph cost to C = " << ShortestCost(trace, 0, 3) << '\n';
+  for (const WeightedGraph& invalid :
+       {WeightedGraph{{{1, 2}, {2, 5}}, {}, {{1, -10}}},  // edge beyond goal
+        WeightedGraph{{{-1, 1}}, {}}}) {
+    try {
+      (void)ShortestCost(invalid, 0, 1);
+      throw std::logic_error{"invalid graph was accepted"};
+    } catch (const std::invalid_argument&) {
+    }
+  }
+
   for (const std::vector<int>& minutes :
        {std::vector<int>{1, 2, 5, 10}, std::vector<int>{2, 4, 5, 10}}) {
     const auto steps = SolveTorch(minutes);

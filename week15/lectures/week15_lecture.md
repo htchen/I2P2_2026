@@ -325,6 +325,7 @@ least as much, and nonnegative edges can only add to that cost.
 #include <functional>
 #include <iostream>
 #include <queue>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -369,6 +370,14 @@ std::vector<Crossing> TorchSuccessors(TorchState state,
 
 int MinCrossingTime(const std::vector<int>& minutes) {
   const std::size_t people = minutes.size();
+  if (people == 0 || people > 16) {
+    throw std::invalid_argument{"between 1 and 16 people are supported"};
+  }
+  for (const int value : minutes) {
+    if (value <= 0) {
+      throw std::invalid_argument{"crossing times must be positive"};
+    }
+  }
   constexpr int kUnreached = -1;
   std::vector<int> best(std::size_t{1} << (people + 1), kUnreached);
   std::vector<std::size_t> parent(best.size());
@@ -416,6 +425,11 @@ Output:
 
 The first instance matches the better plan in the previous table; the second is
 the notebook's instance, which Section 4 returns to.
+
+The guard runs before the search. Without it, an empty list would return `-1`,
+because its goal key differs from the start key and no move reaches it. A large
+list would make the shifts and the `2^(n+1)` table unusable. A zero or negative
+time would break the nonnegative-cost assumption.
 
 Compare this with Week 14:
 
