@@ -629,8 +629,8 @@ Complete the two Hour 1 functions in the starter:
    graph above, so the expected cost `6` matches your hand trace. It returns no
    value for an unreachable goal and rejects invalid vertices and negative
    costs.
-2. `MinCrossingTime` runs Dijkstra on the torch state graph. Its driver tests one
-   person, two people, the classic `1, 2, 5, 10` instance, the notebook's
+2. `MinCrossingTime` runs Dijkstra on the torch state graph. Its driver tests
+   one person, two people, the classic `1, 2, 5, 10` instance, the notebook's
    `2, 4, 5, 10` instance, empty input, and an invalid time.
 
 Extension: the starter returns only the total time. Add a `parent` vector, as

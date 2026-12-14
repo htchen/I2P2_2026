@@ -12,8 +12,8 @@ appears, and skip stale entries when they are popped. Return `std::nullopt`
 for an unreachable goal, as Week 14's searches do, and throw
 `std::invalid_argument` for an invalid vertex or a negative cost. Check every
 edge before the loop: the search stops when the goal is popped, so it may never
-expand a bad edge. The driver uses the lecture's trace graph, so the expected cost
-`6` can be checked against your hand trace first.
+expand a bad edge. The driver uses the lecture's trace graph, so the expected
+cost `6` can be checked against your hand trace first.
 
 Then complete `MinCrossingTime` for Bridge and Torch. Encode the people on the
 far side as bits and add one bit for the torch. One or two people on the torch
