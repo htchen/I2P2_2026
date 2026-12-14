@@ -120,10 +120,11 @@ static std::optional<std::vector<RiverState>> SolveRiver(
 // Directed weighted graph: graph[u] lists (v, cost) pairs.
 using WeightedGraph = std::vector<std::vector<std::pair<int, int>>>;
 
-// Returns the least total cost from start to goal, or -1 if goal is
+// Returns the least total cost from start to goal, or no value if goal is
 // unreachable. Every edge is validated before the search: the loop returns
 // when the goal is popped, so it might never expand a bad edge.
-static int ShortestCost(const WeightedGraph& graph, int start, int goal) {
+static std::optional<int> ShortestCost(const WeightedGraph& graph, int start,
+                                       int goal) {
   const int vertex_count = static_cast<int>(graph.size());
   const auto is_vertex = [vertex_count](int vertex) {
     return 0 <= vertex && vertex < vertex_count;
@@ -162,7 +163,7 @@ static int ShortestCost(const WeightedGraph& graph, int start, int goal) {
       }
     }
   }
-  return kUnreached;
+  return std::nullopt;
 }
 
 // Bit i of `far` is 1 when person i has crossed; `torch_far` records the torch.
@@ -390,7 +391,11 @@ int main() {
   // 2. Dijkstra on the lecture's trace graph (S=0, A=1, B=2, C=3), then on
   // the bridge-and-torch puzzle.
   const WeightedGraph trace{{{1, 1}, {2, 4}}, {{2, 2}, {3, 6}}, {{3, 3}}, {}};
-  std::cout << "trace graph cost to C = " << ShortestCost(trace, 0, 3) << '\n';
+  std::cout << "trace graph cost to C = " << ShortestCost(trace, 0, 3).value()
+            << '\n';
+  if (ShortestCost(trace, 3, 0)) {
+    throw std::logic_error{"unreachable vertex was given a cost"};
+  }
   for (const WeightedGraph& invalid :
        {WeightedGraph{{{1, 2}, {2, 5}}, {}, {{1, -10}}},  // edge beyond goal
         WeightedGraph{{{-1, 1}}, {}}}) {

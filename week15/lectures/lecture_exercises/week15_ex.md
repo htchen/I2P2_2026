@@ -8,9 +8,11 @@
 Complete `ShortestCost` for a directed weighted graph stored as
 `graph[u] = {(v, cost), ...}`. Use a `std::priority_queue` of `(cost, vertex)`
 pairs ordered with `std::greater`, relax a neighbor when a cheaper route
-appears, and skip stale entries when they are popped. Return `-1` for an
-unreachable goal, and throw `std::invalid_argument` for an invalid vertex or a
-negative cost. The driver uses the lecture's trace graph, so the expected cost
+appears, and skip stale entries when they are popped. Return `std::nullopt`
+for an unreachable goal, as Week 14's searches do, and throw
+`std::invalid_argument` for an invalid vertex or a negative cost. Check every
+edge before the loop: the search stops when the goal is popped, so it may never
+expand a bad edge. The driver uses the lecture's trace graph, so the expected cost
 `6` can be checked against your hand trace first.
 
 Then complete `MinCrossingTime` for Bridge and Torch. Encode the people on the

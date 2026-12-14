@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <functional>
 #include <iostream>
+#include <optional>
 #include <queue>
 #include <stdexcept>
 #include <string>
@@ -18,16 +19,18 @@
 // Directed weighted graph: graph[u] lists (v, cost) pairs.
 using WeightedGraph = std::vector<std::vector<std::pair<int, int>>>;
 
-// Returns the least total cost from start to goal, or -1 if goal is
+// Returns the least total cost from start to goal, or no value if goal is
 // unreachable. Throws std::invalid_argument for an invalid vertex or a
 // negative edge cost.
-int ShortestCost(const WeightedGraph& graph, int start, int goal) {
-  // TODO: validate input, then run Dijkstra with a min-priority queue of
-  // (cost, vertex) pairs. Skip stale entries when they are popped.
+std::optional<int> ShortestCost(const WeightedGraph& graph, int start,
+                                int goal) {
+  // TODO: validate every vertex and edge before the search, then run Dijkstra
+  // with a min-priority queue of (cost, vertex) pairs. Skip stale entries when
+  // they are popped.
   (void)graph;
   (void)start;
   (void)goal;
-  return -1;
+  return std::nullopt;
 }
 
 // Returns the least total time for everyone to cross the bridge. Throws
@@ -116,7 +119,7 @@ int main() {
   // The lecture's trace graph: S=0, A=1, B=2, C=3.
   const WeightedGraph graph{{{1, 1}, {2, 4}}, {{2, 2}, {3, 6}}, {{3, 3}}, {}};
   if (!Check(ShortestCost(graph, 0, 3) == 6 && ShortestCost(graph, 0, 0) == 0 &&
-                 ShortestCost(graph, 3, 0) == -1,
+                 !ShortestCost(graph, 3, 0),
              "Dijkstra costs, including an unreachable goal")) {
     return 1;
   }

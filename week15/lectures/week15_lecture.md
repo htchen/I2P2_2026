@@ -623,10 +623,19 @@ program output.
 
 ### Hour 1 weighted-search lab
 
-Implement `MinCrossingTime` in the starter. Test one person, two people, the
-classic `1, 2, 5, 10` instance, the notebook's `2, 4, 5, 10` instance, and an
-invalid time. Then print the reconstructed schedule and check every step by
-hand.
+Complete the two Hour 1 functions in the starter:
+
+1. `ShortestCost` runs Dijkstra on an explicit graph. Its driver uses the trace
+   graph above, so the expected cost `6` matches your hand trace. It returns no
+   value for an unreachable goal and rejects invalid vertices and negative
+   costs.
+2. `MinCrossingTime` runs Dijkstra on the torch state graph. Its driver tests one
+   person, two people, the classic `1, 2, 5, 10` instance, the notebook's
+   `2, 4, 5, 10` instance, empty input, and an invalid time.
+
+Extension: the starter returns only the total time. Add a `parent` vector, as
+`SolveTorch` in [`examples.cpp`](examples.cpp) does, print the reconstructed
+schedule, and check every step by hand.
 
 #### Try it now [Extension] — derive the two strategies (8 minutes)
 

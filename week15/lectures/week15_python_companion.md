@@ -65,8 +65,8 @@ def shortest_cost(graph, start, goal):
 ```
 
 `heapq` has no decrease-key operation either, so lazy deletion carries over
-unchanged. Returning `None` plays the role of the starter's `-1` or of
-`std::optional`.
+unchanged. Returning `None` plays the role of the starter's empty
+`std::optional<int>`.
 
 The snippet omits input validation. `python_examples.py` checks every edge
 before the loop, as the C++ starter requires. Checking each edge only while
