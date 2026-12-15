@@ -199,11 +199,13 @@ int FewestCrossings(const RiverPuzzle& puzzle) {
   while (!frontier.empty()) {
     const RiverState current = frontier.front();
     frontier.pop();
+    const int count = crossings.at(current);  // present since it was queued
     if (current.missionaries_left == 0 && current.cannibals_left == 0) {
-      return crossings[current];
+      return count;
     }
+    const int next_count = count + 1;
     for (const RiverState& next : RiverSuccessors(puzzle, current)) {
-      if (crossings.emplace(next, crossings[current] + 1).second) {
+      if (crossings.emplace(next, next_count).second) {  // first discovery
         frontier.push(next);
       }
     }
@@ -234,6 +236,13 @@ crossing-count map then returns the fewest crossings: 11 for three of each,
 none (`-1`) for four of each with a two-person boat, and only 5 when the boat
 holds three. [`examples.cpp`](examples.cpp) also reconstructs the 11-crossing
 path with a parent map.
+
+The loop reads the current count once, before the successor loop. It uses
+`at` rather than `[]`: every queued state is already in the map, and if that
+invariant were broken, `at` would throw instead of silently inserting a count
+of `0`. `emplace` returns a pair whose `.second` is `true` only when `next` was
+new. An existing count is never overwritten, so a returning move such as
+`(3,1,right)` back to the start cannot replace the start's count `0` with `2`.
 
 ![Animated 11-crossing solution for three missionaries and three cannibals with a two-person boat; the left bank goes 3M3C, 3M1C, 3M2C, 3M0C, 3M1C, 1M1C, 2M2C, 0M2C, 0M3C, 0M1C, 0M2C, 0M0C](figures/missionaries_cannibals.svg)
 
