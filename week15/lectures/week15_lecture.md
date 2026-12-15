@@ -136,6 +136,7 @@ only what is independent and validates the rest:
 ```cpp
 #include <iostream>
 #include <map>
+#include <optional>
 #include <queue>
 #include <vector>
 
@@ -190,8 +191,8 @@ std::vector<RiverState> RiverSuccessors(const RiverPuzzle& puzzle,
   return result;
 }
 
-// Returns the fewest crossings, or -1 when the goal is unreachable.
-int FewestCrossings(const RiverPuzzle& puzzle) {
+// Returns the fewest crossings, or no value when the goal is unreachable.
+std::optional<int> FewestCrossings(const RiverPuzzle& puzzle) {
   const RiverState start{puzzle.missionaries, puzzle.cannibals, true};
   std::map<RiverState, int> crossings{{start, 0}};  // visited + distance
   std::queue<RiverState> frontier;
@@ -210,15 +211,23 @@ int FewestCrossings(const RiverPuzzle& puzzle) {
       }
     }
   }
-  return -1;
+  return std::nullopt;  // every reachable state was processed
+}
+
+void Report(const char* label, const RiverPuzzle& puzzle) {
+  const std::optional<int> crossings = FewestCrossings(puzzle);
+  std::cout << label << ": ";
+  if (crossings) {
+    std::cout << *crossings << " crossings\n";
+  } else {
+    std::cout << "no solution\n";
+  }
 }
 
 int main() {
-  const RiverPuzzle classic{3, 3, 2};
-  std::cout << "3M 3C, boat 2: " << FewestCrossings(classic) << " crossings\n";
-  std::cout << "4M 4C, boat 2: " << FewestCrossings({4, 4, 2}) << '\n';
-  std::cout << "3M 3C, boat 3: " << FewestCrossings({3, 3, 3})
-            << " crossings\n";
+  Report("3M 3C, boat 2", {3, 3, 2});
+  Report("4M 4C, boat 2", {4, 4, 2});
+  Report("3M 3C, boat 3", {3, 3, 3});
 }
 ```
 
@@ -226,15 +235,17 @@ Output:
 
 ```text
 3M 3C, boat 2: 11 crossings
-4M 4C, boat 2: -1
+4M 4C, boat 2: no solution
 3M 3C, boat 3: 5 crossings
 ```
 
 Successors try every boat load `(m, c)` with `1 <= m + c <= capacity`, move it
 toward the other bank, flip the boat, and keep only legal results. BFS with a
 crossing-count map then returns the fewest crossings: 11 for three of each,
-none (`-1`) for four of each with a two-person boat, and only 5 when the boat
-holds three. [`examples.cpp`](examples.cpp) also reconstructs the 11-crossing
+no value (`std::nullopt`) for four of each with a two-person boat, and only 5
+when the boat holds three. As in Week 14, an empty `std::optional` means that
+the search finished without reaching the goal; `Report` turns it into
+`no solution`. [`examples.cpp`](examples.cpp) also reconstructs the 11-crossing
 path with a parent map.
 
 The loop reads the current count once, before the successor loop. It uses
