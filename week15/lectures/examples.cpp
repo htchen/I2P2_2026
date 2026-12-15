@@ -10,6 +10,7 @@
 #include <functional>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <optional>
@@ -149,9 +150,9 @@ static std::optional<int> ShortestCost(const WeightedGraph& graph, int start,
     }
   }
 
-  constexpr int kUnreached = -1;
-  std::vector<int> best(graph.size(), kUnreached);
-  using Entry = std::pair<int, int>;  // (cost so far, vertex)
+  constexpr int kInfinity = std::numeric_limits<int>::max();
+  std::vector<int> best(graph.size(), kInfinity);  // every vertex unreached
+  using Entry = std::pair<int, int>;               // (cost so far, vertex)
   std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> frontier;
   best[start] = 0;
   frontier.push({0, start});
@@ -166,7 +167,7 @@ static std::optional<int> ShortestCost(const WeightedGraph& graph, int start,
     }
     for (const auto& [neighbor, edge_cost] : graph[vertex]) {
       const int candidate = cost + edge_cost;
-      if (best[neighbor] == kUnreached || candidate < best[neighbor]) {
+      if (candidate < best[neighbor]) {
         best[neighbor] = candidate;
         frontier.push({candidate, neighbor});
       }
@@ -188,6 +189,11 @@ static std::size_t Encode(TorchState state, std::size_t people) {
 static TorchState Decode(std::size_t key, std::size_t people) {
   return {static_cast<unsigned>(key & ((std::size_t{1} << people) - 1)),
           ((key >> people) & 1U) != 0};
+}
+
+// Number of keys Encode can produce: n person bits plus one torch bit.
+static std::size_t KeyCount(std::size_t people) {
+  return std::size_t{1} << (people + 1);
 }
 
 struct Crossing {
@@ -235,10 +241,9 @@ static std::vector<TorchStep> SolveTorch(const std::vector<int>& minutes) {
     }
   }
 
-  constexpr int kUnreached = -1;
-  const std::size_t state_count = std::size_t{1} << (people + 1);
-  std::vector<int> best(state_count, kUnreached);
-  std::vector<std::size_t> parent(state_count);
+  constexpr int kInfinity = std::numeric_limits<int>::max();
+  std::vector<int> best(KeyCount(people), kInfinity);  // every key unreached
+  std::vector<std::size_t> parent(best.size());
   using Entry = std::pair<int, std::size_t>;  // (elapsed minutes, state key)
   std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> frontier;
 
@@ -262,7 +267,7 @@ static std::vector<TorchStep> SolveTorch(const std::vector<int>& minutes) {
          TorchSuccessors(Decode(key, people), minutes)) {
       const std::size_t next = Encode(crossing.next, people);
       const int candidate = elapsed + crossing.minutes;
-      if (best[next] == kUnreached || candidate < best[next]) {
+      if (candidate < best[next]) {
         best[next] = candidate;  // relax, but do not finalize yet
         parent[next] = key;
         frontier.push({candidate, next});

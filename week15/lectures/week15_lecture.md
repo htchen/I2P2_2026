@@ -521,6 +521,7 @@ least as much, and nonnegative edges can only add to that cost.
 #include <cstddef>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <queue>
 #include <stdexcept>
 #include <utility>
@@ -539,6 +540,11 @@ std::size_t Encode(TorchState state, std::size_t people) {
 TorchState Decode(std::size_t key, std::size_t people) {
   return {static_cast<unsigned>(key & ((std::size_t{1} << people) - 1)),
           ((key >> people) & 1U) != 0};
+}
+
+// Number of keys Encode can produce: n person bits plus one torch bit.
+std::size_t KeyCount(std::size_t people) {
+  return std::size_t{1} << (people + 1);
 }
 
 struct Crossing {
@@ -575,8 +581,8 @@ int MinCrossingTime(const std::vector<int>& minutes) {
       throw std::invalid_argument{"crossing times must be positive"};
     }
   }
-  constexpr int kUnreached = -1;
-  std::vector<int> best(std::size_t{1} << (people + 1), kUnreached);
+  constexpr int kInfinity = std::numeric_limits<int>::max();
+  std::vector<int> best(KeyCount(people), kInfinity);  // every key unreached
   // Not read here: the lab Extension follows it from the goal to print the
   // schedule, as SolveTorch in examples.cpp does.
   std::vector<std::size_t> parent(best.size());
@@ -599,7 +605,7 @@ int MinCrossingTime(const std::vector<int>& minutes) {
          TorchSuccessors(Decode(key, people), minutes)) {
       const std::size_t next = Encode(crossing.next, people);
       const int candidate = elapsed + crossing.minutes;
-      if (best[next] == kUnreached || candidate < best[next]) {
+      if (candidate < best[next]) {
         best[next] = candidate;  // relax: improve, but do not finalize
         parent[next] = key;
         frontier.push({candidate, next});
@@ -625,8 +631,9 @@ Output:
 The first instance matches the better plan in the previous table; the second is
 the notebook's instance, which Section 4 returns to.
 
-The guard runs before the search. Without it, an empty list would return `-1`,
-because its goal key differs from the start key and no move reaches it. A large
+The guard runs before the search. Without it, an empty list would return
+`kInfinity`, because its goal key differs from the start key and no move
+reaches it. A large
 list would make the shifts and the `2^(n+1)` table unusable. A zero or negative
 time would break the nonnegative-cost assumption.
 
@@ -754,6 +761,11 @@ TorchState Decode(std::size_t key, std::size_t people) {
           ((key >> people) & 1U) != 0};
 }
 
+// Number of keys Encode can produce: n person bits plus one torch bit.
+std::size_t KeyCount(std::size_t people) {
+  return std::size_t{1} << (people + 1);
+}
+
 int main() {
   const std::size_t people = 4;  // A, B, C, D are bits 0..3
   std::cout << "start key = " << Encode({0b0000U, false}, people) << '\n';
@@ -762,7 +774,7 @@ int main() {
   const TorchState decoded = Decode(19, people);
   std::cout << "key 19: far = " << decoded.far
             << ", torch far = " << decoded.torch_far << '\n';
-  std::cout << "keys reserved = " << (std::size_t{1} << (people + 1)) << '\n';
+  std::cout << "keys reserved = " << KeyCount(people) << '\n';
 }
 ```
 
@@ -779,8 +791,12 @@ keys reserved = 32
 After `A` and `B` cross, bits 0 and 1 are set (`3`) and the torch bit adds
 `16`, giving key `19`.
 
-The key fits in `n + 1` bits, so `best` and `parent` can be vectors of size
-`2^(n+1)` instead of maps. Successors choose one or two people on the torch
+The key fits in `n + 1` bits, so `best` and `parent` can be vectors of
+`KeyCount(n) = 2^(n+1)` entries instead of maps. `KeyCount` sits beside
+`Encode` because the table size depends on the encoding: a change to one must
+change the other. Every entry of `best` starts at `kInfinity`, the usual
+Dijkstra "not reached yet", so one comparison `candidate < best[next]` both
+discovers and improves a state. Successors choose one or two people on the torch
 side and flip their bits with `^`. The notebook stored two `vector<int>` banks
 and a direction; the bitmask keeps the same information with one source of
 truth, which is the same reason `RiverState` stores only the left bank.
