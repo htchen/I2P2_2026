@@ -22,7 +22,7 @@ Every fenced example in the Week 15 note is accounted for below.
 
 | Source example | Relationship | Companion treatment |
 |---|---|---|
-| `RiverState`, `BankIsSafe`, `IsLegal`, and the crossing-count BFS | Direct algorithm | Frozen ordered dataclass, the same two-bank check, and `solve_river` |
+| `RiverState`, `BankIsSafe`, `IsLegal`, the crossing-count BFS, and the path-recording Extension | Direct algorithm | Frozen ordered dataclass, the same two-bank check, and `solve_river`, which records each `(load, state)` step |
 | Bridge and Torch plans table | Direct algorithm | Same arithmetic; `min_crossing_time` returns 17 |
 | Dijkstra loop with `priority_queue` | Direct algorithm | `heapq` is already a min-heap; stale entries are skipped the same way |
 | Weighted trace-graph diagram and priority-queue trace | Direct algorithm | `shortest_cost` returns 6 on the same edges |

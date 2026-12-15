@@ -35,9 +35,12 @@ def is_legal(state: RiverState, missionaries: int, cannibals: int) -> bool:
     )
 
 
+Load = tuple[int, int]  # (missionaries, cannibals) in the boat
+
+
 def river_successors(
     state: RiverState, missionaries: int, cannibals: int, capacity: int
-) -> list[RiverState]:
+) -> list[tuple[Load, RiverState]]:
     direction = -1 if state.boat_left else 1
     result = []
     for m in range(capacity + 1):
@@ -50,31 +53,36 @@ def river_successors(
                 not state.boat_left,
             )
             if is_legal(following, missionaries, cannibals):
-                result.append(following)
+                result.append(((m, c), following))
     return result
 
 
 def solve_river(
     missionaries: int, cannibals: int, capacity: int
-) -> Optional[list[RiverState]]:
+) -> Optional[list[tuple[Load, RiverState]]]:
+    """BFS that records (load, state) steps; None means no solution."""
     if missionaries < 0 or cannibals < 0 or capacity <= 0:
         raise ValueError("invalid river puzzle")
     start = RiverState(missionaries, cannibals, True)
-    goal = RiverState(0, 0, False)
-    parent: dict[RiverState, RiverState] = {start: start}
+    discovered: dict[RiverState, tuple[Optional[RiverState], Load]] = {
+        start: (None, (0, 0))
+    }
     frontier = deque([start])
     while frontier:
         current = frontier.popleft()
-        if current == goal:
-            path = [current]
-            while path[-1] != start:
-                path.append(parent[path[-1]])
-            return path[::-1]
-        for following in river_successors(
+        if current.missionaries_left == 0 and current.cannibals_left == 0:
+            steps = []
+            cursor: Optional[RiverState] = current
+            while cursor is not None:
+                parent, load = discovered[cursor]
+                steps.append((load, cursor))
+                cursor = parent  # None after the start state
+            return steps[::-1]
+        for load, following in river_successors(
             current, missionaries, cannibals, capacity
         ):
-            if following not in parent:
-                parent[following] = current
+            if following not in discovered:
+                discovered[following] = (current, load)
                 frontier.append(following)
     return None
 
@@ -230,8 +238,10 @@ class Money:
 
 
 def main() -> None:
-    path = solve_river(3, 3, 2)
-    assert path is not None and len(path) - 1 == 11
+    steps = solve_river(3, 3, 2)
+    assert steps is not None and len(steps) - 1 == 11
+    assert [load for load, _ in steps[1:4]] == [(0, 2), (0, 1), (0, 2)]
+    assert steps[-1][1] == RiverState(0, 0, False)
     assert solve_river(4, 4, 2) is None
     assert not is_legal(RiverState(1, 0, True), 3, 3)
 

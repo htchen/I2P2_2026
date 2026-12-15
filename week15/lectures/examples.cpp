@@ -36,10 +36,30 @@ struct RiverState {
     }
     return boat_left < other.boat_left;
   }
+};
 
-  bool operator==(const RiverState& other) const {
-    return !(*this < other) && !(other < *this);
-  }
+// Who rides in the boat for one crossing.
+struct Load {
+  int missionaries;
+  int cannibals;
+};
+
+// One successor: the action and the state it leads to.
+struct RiverMove {
+  Load load;
+  RiverState next;
+};
+
+// How a state was first reached; the start has no parent.
+struct RiverDiscovery {
+  std::optional<RiverState> parent;
+  Load load;
+};
+
+// One line of a solution; the start's load is {0, 0}.
+struct RiverStep {
+  Load load;
+  RiverState state;
 };
 
 struct RiverPuzzle {
@@ -62,9 +82,9 @@ static bool IsLegal(const RiverPuzzle& puzzle, const RiverState& state) {
          BankIsSafe(puzzle.missionaries - m, puzzle.cannibals - c);
 }
 
-static std::vector<RiverState> RiverSuccessors(const RiverPuzzle& puzzle,
-                                               const RiverState& state) {
-  std::vector<RiverState> result;
+static std::vector<RiverMove> RiverSuccessors(const RiverPuzzle& puzzle,
+                                              const RiverState& state) {
+  std::vector<RiverMove> result;
   const int direction = state.boat_left ? -1 : +1;  // change to the left bank
   for (int m = 0; m <= puzzle.boat_capacity; ++m) {
     for (int c = 0; m + c <= puzzle.boat_capacity; ++c) {
@@ -75,37 +95,48 @@ static std::vector<RiverState> RiverSuccessors(const RiverPuzzle& puzzle,
                             state.cannibals_left + direction * c,
                             !state.boat_left};
       if (IsLegal(puzzle, next)) {
-        result.push_back(next);
+        result.push_back({{m, c}, next});
       }
     }
   }
   return result;
 }
 
-static std::optional<std::vector<RiverState>> SolveRiver(
+// Follows parent links from the goal back to the start, then reverses them.
+static std::vector<RiverStep> ReconstructRiverSteps(
+    const std::map<RiverState, RiverDiscovery>& discovered, RiverState goal) {
+  std::vector<RiverStep> steps;
+  std::optional<RiverState> cursor = goal;
+  while (cursor) {
+    const RiverDiscovery& record = discovered.at(*cursor);
+    steps.push_back({record.load, *cursor});
+    cursor = record.parent;  // empty after the start state
+  }
+  std::reverse(steps.begin(), steps.end());
+  return steps;
+}
+
+// Returns the steps of a shortest solution, or no value if none exists.
+static std::optional<std::vector<RiverStep>> SolveRiver(
     const RiverPuzzle& puzzle) {
   if (puzzle.missionaries < 0 || puzzle.cannibals < 0 ||
       puzzle.boat_capacity <= 0) {
     throw std::invalid_argument{"invalid river puzzle"};
   }
   const RiverState start{puzzle.missionaries, puzzle.cannibals, true};
-  const RiverState goal{0, 0, false};
-  std::map<RiverState, RiverState> parent{{start, start}};
+  std::map<RiverState, RiverDiscovery> discovered{
+      {start, {std::nullopt, {0, 0}}}};
   std::queue<RiverState> frontier;
   frontier.push(start);
   while (!frontier.empty()) {
     const RiverState current = frontier.front();
     frontier.pop();
-    if (current == goal) {
-      std::vector<RiverState> path{current};
-      while (!(path.back() == start)) {
-        path.push_back(parent.at(path.back()));
-      }
-      std::reverse(path.begin(), path.end());
-      return path;
+    if (current.missionaries_left == 0 && current.cannibals_left == 0) {
+      return ReconstructRiverSteps(discovered, current);
     }
-    for (const RiverState& next : RiverSuccessors(puzzle, current)) {
-      if (parent.emplace(next, current).second) {  // mark at discovery
+    for (const auto& [load, next] : RiverSuccessors(puzzle, current)) {
+      // emplace records only a first discovery, which BFS makes shortest.
+      if (discovered.emplace(next, RiverDiscovery{current, load}).second) {
         frontier.push(next);
       }
     }
@@ -378,11 +409,21 @@ static bool IsPalindrome(const std::vector<int>& values) {
 int main() {
   // 1. BFS on the river puzzle.
   const RiverPuzzle classic{3, 3, 2};
-  if (const auto path = SolveRiver(classic); path) {
-    std::cout << "river crossings = " << path->size() - 1 << '\n';
-    for (const auto& [m, c, boat_left] : *path) {
-      std::cout << "  left " << m << "M " << c << "C"
-                << (boat_left ? " boat-left" : " boat-right") << '\n';
+  if (const auto steps = SolveRiver(classic); steps) {
+    std::cout << "river crossings = " << steps->size() - 1 << '\n';
+    for (std::size_t i = 0; i < steps->size(); ++i) {
+      const auto& [load, state] = (*steps)[i];
+      const auto& [m, c, boat_left] = state;
+      if (i == 0) {
+        std::cout << "  start          ";
+      } else {
+        std::cout << "  " << (i < 10 ? " " : "") << i << ". "
+                  << load.missionaries << "M " << load.cannibals << "C "
+                  << (boat_left ? "<- " : "-> ");
+      }
+      std::cout << "left " << m << "M " << c << "C | right "
+                << classic.missionaries - m << "M " << classic.cannibals - c
+                << "C\n";
     }
   }
   std::cout << "4M4C, boat 2: "
