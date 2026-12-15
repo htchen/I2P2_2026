@@ -235,6 +235,11 @@ none (`-1`) for four of each with a two-person boat, and only 5 when the boat
 holds three. [`examples.cpp`](examples.cpp) also reconstructs the 11-crossing
 path with a parent map.
 
+![Animated 11-crossing solution for three missionaries and three cannibals with a two-person boat; the left bank goes 3M3C, 3M1C, 3M2C, 3M0C, 3M1C, 1M1C, 2M2C, 0M2C, 0M3C, 0M1C, 0M2C, 0M0C](figures/missionaries_cannibals.svg)
+
+The animation replays that path: each row of the list is one state, and the
+boat carries exactly the load that changes the left-bank counts.
+
 Deriving `m_right` from `m_left` removes a whole class of bugs: two stored
 fields can disagree, while one stored field and one computation cannot. This is
 the Week 9 invariant habit applied to search states.
@@ -602,6 +607,12 @@ torch total = 17
 The `*` marks the bank that holds the torch. For the notebook's times
 `2, 4, 5, 10` the same code prints `torch total = 23`, this time with the
 escort plan.
+
+![Animated 17-minute bridge-and-torch plan for crossing times 1, 2, 5, and 10: A and B cross (2), A returns (3), C and D cross (13), B returns (15), A and B cross (17)](figures/bridge_torch.svg)
+
+The animation follows the same schedule. Each crossing lasts as long as its
+slower walker, so the clock advances 10 minutes while `C` and `D` cross
+together.
 
 #### Try it now [Core live] — size the state space (2 minutes)
 
