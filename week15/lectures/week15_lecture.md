@@ -1177,6 +1177,68 @@ Read the helper one line at a time:
 3. The deduction guide lets `Overloaded{lambda1, lambda2, lambda3}` deduce
    `Ts` from the arguments. C++17 needs this line; C++20 deduces it alone.
 
+Without line 2, name lookup finds an `operator()` in several base classes and
+stops with `request for member 'operator()' is ambiguous` before overload
+resolution starts. Without the guide, C++17 reports
+`class template argument deduction failed`: `Overloaded` is an aggregate with
+no constructor to deduce from.
+
+A lambda is an object of an unnamed class with one `operator()`, so the helper
+only assembles a class you could write by hand. This visitor is equivalent to
+the `Overloaded` call in `Describe`:
+
+```cpp
+#include <iostream>
+#include <string>
+#include <variant>
+#include <vector>
+
+struct KeyPress {
+  char key;
+};
+struct MouseClick {
+  int x;
+  int y;
+};
+struct Tick {
+  double seconds;
+};
+using Event = std::variant<KeyPress, MouseClick, Tick>;
+
+// What Overloaded{...} generates: one class, one call operator per type.
+struct DescribeVisitor {
+  std::string operator()(const KeyPress& press) const {
+    return std::string{"key "} + press.key;
+  }
+  std::string operator()(const MouseClick& click) const {
+    return "click (" + std::to_string(click.x) + "," + std::to_string(click.y) +
+           ")";
+  }
+  std::string operator()(const Tick& tick) const {
+    return "tick " + std::to_string(static_cast<int>(tick.seconds * 1000)) +
+           " ms";
+  }
+};
+
+int main() {
+  const std::vector<Event> events{Tick{0.5}, KeyPress{'x'}};
+  for (const Event& event : events) {
+    std::cout << std::visit(DescribeVisitor{}, event) << '\n';
+  }
+}
+```
+
+Output:
+
+```text
+tick 500 ms
+key x
+```
+
+The hand-written class is easier to read the first time and can be reused by
+name. `Overloaded` keeps each case next to the call that uses it, which suits a
+visitor needed in only one place. Both give the same completeness check.
+
 Every visitor must accept every alternative. That gives the compile-time
 completeness check described in the Week 13 appendix: adding a fourth event
 type breaks each visitor that ignores it.

@@ -29,7 +29,7 @@ Every fenced example in the Week 15 note is accounted for below.
 | `TorchState` bitmask encoding and key printout | Direct algorithm | Python integers hold the same bits; `0b0011 \| 1 << 4 == 19` |
 | `Divide`, map-loop bindings, and the copy/reference trace | Closest Python model | Tuple unpacking and `dict.items()` bind names to the same objects; there is no copy-or-reference choice |
 | `if` with an initializer | Closest Python model | The walrus operator `:=`, but its name outlives the `if` |
-| `Event` variant with `index`, `get`, `get_if`, and the `Overloaded` visitor | Closest Python model | Dataclasses plus `isinstance` or `match`; a missing case is found only at run time |
+| `Event` variant with `index`, `get`, `get_if`, the `Overloaded` visitor, and the hand-written `DescribeVisitor` | Closest Python model | Dataclasses plus `isinstance` or `match`; a missing case is found only at run time |
 | Fold expressions | Closest Python model | `all()`, `sum()`, and `functools.reduce` over a tuple of arguments |
 | `accumulate`, `reduce`, `transform_reduce` | Closest Python model | `functools.reduce` is left-to-right like `accumulate`; `sum` with a generator is a dot product |
 | Run-length encoding | Direct algorithm | `itertools.groupby` |
