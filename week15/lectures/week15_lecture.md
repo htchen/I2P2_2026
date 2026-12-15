@@ -604,6 +604,8 @@ int MinCrossingTime(const std::vector<int>& minutes) {
   }
   constexpr int kUnreached = -1;
   std::vector<int> best(std::size_t{1} << (people + 1), kUnreached);
+  // Not read here: the lab Extension follows it from the goal to print the
+  // schedule, as SolveTorch in examples.cpp does.
   std::vector<std::size_t> parent(best.size());
   const std::size_t start = Encode({0U, false}, people);
   const std::size_t goal =
