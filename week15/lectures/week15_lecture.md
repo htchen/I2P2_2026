@@ -1298,10 +1298,12 @@ The output is the subject of the next **Try it now**. Range algorithms also
 accept a whole container: `std::ranges::sort(scores)`, used in the previous
 program, replaces `std::sort(scores.begin(), scores.end())`.
 
-A view **refers** to its source; it does not own it. The Week 11 invalidation
-rules and the Week 12 lifetime rules therefore still apply: a view over a
-temporary vector that has been destroyed is dangling, and a view over a vector
-that reallocates may read invalid elements.
+A view usually **refers** to its source; it does not own it. The Week 11
+invalidation rules and the Week 12 lifetime rules therefore still apply: a view
+over a vector that has been destroyed is dangling, and a view over a vector
+that reallocates may read invalid elements. Piping a temporary container, as
+in `std::vector<int>{17, 5, 41} | twice_square_minus_one`, is the exception:
+C++20 moves the temporary into an `owning_view`, so that loop is safe.
 
 #### Try it now [Core live] — predict the pipeline (4 minutes)
 
@@ -1318,8 +1320,11 @@ Terminal output:
 ```
 
 The transform produces `577`, `49`, and `3361`. `49 = 7 × 7` is not prime, so
-`filter` drops it. Each value is computed once, when the loop asks for the
-next element.
+`filter` drops it. Nothing runs until the loop asks for the next element, and
+`transform` stores no results. A kept value is therefore computed twice: once
+when `filter` tests it and again when the loop reads it. Logging the lambda
+shows `17` and `41` twice and `5` once. Keep a transform cheap and free of side
+effects, or materialize its results first.
 
 </details>
 

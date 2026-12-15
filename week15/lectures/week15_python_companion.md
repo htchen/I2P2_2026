@@ -143,8 +143,8 @@ primes = filter(is_prime, itertools.count(1_000_000))
 first_five = list(itertools.islice(primes, 5))
 ```
 
-Like a C++ view, a generator refers to its source and can be consumed only
-once.
+Like a C++ view, a generator refers to its source. Unlike a view over a
+vector, which can be iterated again, a generator can be consumed only once.
 
 A `typing.Protocol` describes the same requirement as the `Addable` concept:
 
@@ -184,10 +184,9 @@ the format string is a literal.
   several threads with private partial sums. In the default CPython build,
   threads do not execute Python bytecode in parallel, so the speedup comes
   from libraries such as NumPy or from separate processes, each with its own
-  memory. A data race on a
-  shared C++ integer is undefined behavior; Python's equivalent risk is a lost
-  update between processes or threads, which is a logic error rather than
-  undefined behavior.
+  memory. A data race on a shared C++ integer is undefined behavior; Python's
+  equivalent risk is a lost update between threads, which is a logic error
+  rather than undefined behavior.
 
 ## What should transfer back to C++
 
@@ -197,7 +196,7 @@ the format string is a literal.
   compiler finds it.
 - Prefer the binary fold or an explicit initial value whenever an empty input
   is possible.
-- Remember that both generators and views refer to data they do not own.
+- Remember that generators and most views refer to data they do not own.
 
 Runnable versions are collected in
 [`python_examples.py`](python_examples.py). Run them with:
