@@ -289,28 +289,35 @@ only the bank the boat just left is a common generated-code defect.
 #### Try it now [Extension] — record the crossings (8 minutes)
 
 `FewestCrossings` answers "how many crossings?" but not "which ones?". Change
-the search so that the map remembers, for each state, the state it came from
-and the boat load that moved it. Return
-`std::optional<std::vector<RiverStep>>`, and print every crossing with its
-load, its direction, and both banks. Reuse the Week 14 `ReconstructSteps`
-pattern.
+the search so that the map remembers, for each state, the state it came from.
+Return `std::optional<std::vector<RiverState>>` and print every crossing with
+its load, its direction, and the left bank. Reuse the Week 14
+`ReconstructSteps` pattern, but do not store the load: decide how to compute
+it instead.
 
 <details>
 <summary>Reveal solution</summary>
 
-Three changes turn the counter into a recorder:
+Two changes turn the counter into a recorder:
 
-1. `RiverSuccessors` returns a `RiverMove`, the load together with the state
-   it reaches, so the action is not lost.
-2. The map value becomes a `RiverDiscovery`: an optional parent (empty for the
-   start) and the load. `emplace` still records only a first discovery, which
-   BFS makes part of a shortest path.
-3. At the goal, `ReconstructRiverSteps` follows parents back to the start with
-   an optional cursor and reverses the result, exactly as in Week 14.
+1. The map value becomes the parent, `std::optional<RiverState>`, empty for
+   the start. `emplace` still records only a first discovery, which BFS makes
+   part of a shortest path.
+2. At the goal, `ReconstructPath` follows parents back to the start with an
+   optional cursor and reverses the result, exactly as in Week 14.
+
+The load needs no storage. A crossing moves people from one bank to the other,
+so the load is the change in the left-bank counts between two consecutive
+states. This is the same choice as deriving the right bank: store what is
+independent, compute the rest. In Week 14's Water Jugs the two states also
+determine the action, but recovering its name means rerunning the fill, empty,
+and pour rules, so recording the label there was simpler than deriving it.
 
 ```cpp
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -339,29 +346,8 @@ struct RiverState {
   }
 };
 
-// Who rides in the boat for one crossing.
-struct Load {
-  int missionaries;
-  int cannibals;
-};
-
-// One successor: the action and the state it leads to.
-struct RiverMove {
-  Load load;
-  RiverState next;
-};
-
-// How a state was first reached; the start has no parent.
-struct RiverDiscovery {
-  std::optional<RiverState> parent;
-  Load load;
-};
-
-// One line of a solution; the start's load is {0, 0}.
-struct RiverStep {
-  Load load;
-  RiverState state;
-};
+// Each state maps to the state it was first reached from; the start has none.
+using ParentMap = std::map<RiverState, std::optional<RiverState>>;
 
 bool BankIsSafe(int missionaries, int cannibals) {
   return missionaries == 0 || missionaries >= cannibals;
@@ -375,9 +361,9 @@ bool IsLegal(const RiverPuzzle& puzzle, const RiverState& state) {
          BankIsSafe(puzzle.missionaries - m, puzzle.cannibals - c);
 }
 
-std::vector<RiverMove> RiverSuccessors(const RiverPuzzle& puzzle,
-                                       const RiverState& state) {
-  std::vector<RiverMove> result;
+std::vector<RiverState> RiverSuccessors(const RiverPuzzle& puzzle,
+                                        const RiverState& state) {
+  std::vector<RiverState> result;
   const int direction = state.boat_left ? -1 : +1;
   for (int m = 0; m <= puzzle.boat_capacity; ++m) {
     for (int c = 0; m + c <= puzzle.boat_capacity; ++c) {
@@ -385,43 +371,38 @@ std::vector<RiverMove> RiverSuccessors(const RiverPuzzle& puzzle,
       const RiverState next{state.missionaries_left + direction * m,
                             state.cannibals_left + direction * c,
                             !state.boat_left};
-      if (IsLegal(puzzle, next)) result.push_back({{m, c}, next});
+      if (IsLegal(puzzle, next)) result.push_back(next);
     }
   }
   return result;
 }
 
-// Follows parent links from the goal back to the start, then reverses them.
-std::vector<RiverStep> ReconstructRiverSteps(
-    const std::map<RiverState, RiverDiscovery>& discovered, RiverState goal) {
-  std::vector<RiverStep> steps;
-  std::optional<RiverState> cursor = goal;
-  while (cursor) {
-    const RiverDiscovery& record = discovered.at(*cursor);
-    steps.push_back({record.load, *cursor});
-    cursor = record.parent;  // empty after the start state
+// Follows parents from the goal back to the start, then reverses the path.
+std::vector<RiverState> ReconstructPath(const ParentMap& parent,
+                                        RiverState goal) {
+  std::vector<RiverState> path;
+  for (std::optional<RiverState> cursor = goal; cursor;
+       cursor = parent.at(*cursor)) {
+    path.push_back(*cursor);
   }
-  std::reverse(steps.begin(), steps.end());
-  return steps;
+  std::reverse(path.begin(), path.end());
+  return path;
 }
 
-// Returns the steps of a shortest solution, or no value if none exists.
-std::optional<std::vector<RiverStep>> SolveRiver(const RiverPuzzle& puzzle) {
+// Returns the states of a shortest solution, or no value if none exists.
+std::optional<std::vector<RiverState>> SolveRiver(const RiverPuzzle& puzzle) {
   const RiverState start{puzzle.missionaries, puzzle.cannibals, true};
-  std::map<RiverState, RiverDiscovery> discovered{
-      {start, {std::nullopt, {0, 0}}}};
+  ParentMap parent{{start, std::nullopt}};
   std::queue<RiverState> frontier;
   frontier.push(start);
   while (!frontier.empty()) {
     const RiverState current = frontier.front();
     frontier.pop();
     if (current.missionaries_left == 0 && current.cannibals_left == 0) {
-      return ReconstructRiverSteps(discovered, current);
+      return ReconstructPath(parent, current);
     }
-    for (const auto& [load, next] : RiverSuccessors(puzzle, current)) {
-      if (discovered.emplace(next, RiverDiscovery{current, load}).second) {
-        frontier.push(next);
-      }
+    for (const RiverState& next : RiverSuccessors(puzzle, current)) {
+      if (parent.emplace(next, current).second) frontier.push(next);
     }
   }
   return std::nullopt;
@@ -430,26 +411,21 @@ std::optional<std::vector<RiverStep>> SolveRiver(const RiverPuzzle& puzzle) {
 void PrintSolution(const RiverPuzzle& puzzle) {
   std::cout << puzzle.missionaries << "M " << puzzle.cannibals << "C, boat "
             << puzzle.boat_capacity << ": ";
-  const auto steps = SolveRiver(puzzle);
-  if (!steps) {
+  const auto path = SolveRiver(puzzle);
+  if (!path) {
     std::cout << "no solution\n";
     return;
   }
-  std::cout << steps->size() - 1 << " crossings\n";
-  for (std::size_t i = 0; i < steps->size(); ++i) {
-    const auto& [load, state] = (*steps)[i];
-    const int m = state.missionaries_left;
-    const int c = state.cannibals_left;
-    if (i == 0) {
-      std::cout << "  start          ";
-    } else {
-      // After the crossing the boat is on the far side of where it began.
-      std::cout << "  " << (i < 10 ? " " : "") << i << ". " << load.missionaries
-                << "M " << load.cannibals << "C "
-                << (state.boat_left ? "<- " : "-> ");
-    }
-    std::cout << "left " << m << "M " << c << "C | right "
-              << puzzle.missionaries - m << "M " << puzzle.cannibals - c
+  std::cout << path->size() - 1 << " crossings\n";
+  for (std::size_t i = 1; i < path->size(); ++i) {
+    const RiverState& before = (*path)[i - 1];
+    const RiverState& after = (*path)[i];
+    // The load is the change in the left bank, so it need not be stored.
+    std::cout << std::setw(4) << i << ". "
+              << std::abs(before.missionaries_left - after.missionaries_left)
+              << "M " << std::abs(before.cannibals_left - after.cannibals_left)
+              << "C " << (after.boat_left ? "<-" : "->") << " left "
+              << after.missionaries_left << "M " << after.cannibals_left
               << "C\n";
   }
 }
@@ -464,24 +440,23 @@ Terminal output:
 
 ```text
 3M 3C, boat 2: 11 crossings
-  start          left 3M 3C | right 0M 0C
-   1. 0M 2C -> left 3M 1C | right 0M 2C
-   2. 0M 1C <- left 3M 2C | right 0M 1C
-   3. 0M 2C -> left 3M 0C | right 0M 3C
-   4. 0M 1C <- left 3M 1C | right 0M 2C
-   5. 2M 0C -> left 1M 1C | right 2M 2C
-   6. 1M 1C <- left 2M 2C | right 1M 1C
-   7. 2M 0C -> left 0M 2C | right 3M 1C
-   8. 0M 1C <- left 0M 3C | right 3M 0C
-   9. 0M 2C -> left 0M 1C | right 3M 2C
-  10. 0M 1C <- left 0M 2C | right 3M 1C
-  11. 0M 2C -> left 0M 0C | right 3M 3C
+   1. 0M 2C -> left 3M 1C
+   2. 0M 1C <- left 3M 2C
+   3. 0M 2C -> left 3M 0C
+   4. 0M 1C <- left 3M 1C
+   5. 2M 0C -> left 1M 1C
+   6. 1M 1C <- left 2M 2C
+   7. 2M 0C -> left 0M 2C
+   8. 0M 1C <- left 0M 3C
+   9. 0M 2C -> left 0M 1C
+  10. 0M 1C <- left 0M 2C
+  11. 0M 2C -> left 0M 0C
 4M 4C, boat 2: no solution
 ```
 
 The arrow is the boat's direction: `->` toward the right bank and `<-` back.
-The final line is the answer, with everyone on the right bank. The steps match
-the animation above and the path that [`examples.cpp`](examples.cpp) prints.
+The last crossing leaves the left bank empty. The steps match the animation
+above and the path that [`examples.cpp`](examples.cpp) prints.
 
 </details>
 
