@@ -388,18 +388,15 @@ int main() {
   // 1. BFS on the river puzzle.
   const RiverPuzzle classic{3, 3, 2};
   if (const auto path = SolveRiver(classic); path) {
-    std::cout << "river crossings = " << path->size() - 1 << '\n';
-    for (std::size_t i = 1; i < path->size(); ++i) {
-      const RiverState& before = (*path)[i - 1];
-      const RiverState& after = (*path)[i];
+    const std::vector<RiverState>& states = *path;  // checked above
+    std::cout << "river crossings = " << states.size() - 1 << '\n';
+    for (std::size_t i = 1; i < states.size(); ++i) {
+      const auto& [m_before, c_before, boat_before] = states[i - 1];
+      const auto& [m, c, boat_left] = states[i];
       // The load is the change in the left bank, so it is not stored.
-      std::cout << std::setw(4) << i << ". "
-                << std::abs(before.missionaries_left - after.missionaries_left)
-                << "M "
-                << std::abs(before.cannibals_left - after.cannibals_left)
-                << "C " << (after.boat_left ? "<-" : "->") << " left "
-                << after.missionaries_left << "M " << after.cannibals_left
-                << "C\n";
+      std::cout << std::setw(4) << i << ". " << std::abs(m_before - m) << "M "
+                << std::abs(c_before - c) << "C " << (boat_left ? "<-" : "->")
+                << " left " << m << "M " << c << "C\n";
     }
   }
   std::cout << "4M4C, boat 2: "
