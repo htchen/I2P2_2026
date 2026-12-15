@@ -1856,6 +1856,56 @@ c++ -O2 -std=c++17 -Wall -Wextra -shared -fPIC \
 python3 -c "import fastmath; print(fastmath.frobenius_norm([3.0, 4.0]), fastmath.invert([0, 100, 255]))"
 ```
 
+In Google Colab, `python3` in a shell cell is not always the Python that runs
+the notebook. The headers, the `pybind11` package, and the file-name suffix must
+all match the notebook kernel, or `import fastmath` fails with
+`ModuleNotFoundError`. First check the kernel version in a Python cell:
+
+```python
+import sys
+print(sys.version)
+```
+
+The cells below assume Python 3.13; replace every `3.13` with the version
+printed above. Save the source with a `%%writefile fastmath.cpp` cell holding
+the module above, then build it in a `%%bash` cell:
+
+```sh
+%%bash
+# Install pybind11 and the Python 3.13 headers to match the kernel.
+pip3.13 install pybind11 --quiet
+sudo apt-get update -y && sudo apt-get install -y python3.13-dev --quiet
+
+# Compile the extension for Python 3.13.
+c++ -O2 -std=c++17 -Wall -Wextra -shared -fPIC \
+  $(python3.13 -m pybind11 --includes) fastmath.cpp \
+  -o fastmath$(python3.13-config --extension-suffix)
+
+# Check that the library was generated.
+ls -l fastmath*
+```
+
+Then import it in a Python cell:
+
+```python
+import glob
+import os
+import sys
+
+print("Notebook Python version:", sys.version)
+print("Files matching fastmath*:", glob.glob("fastmath*"))
+
+sys.path.append(os.getcwd())
+try:
+    import fastmath
+    print(fastmath.frobenius_norm([3.0, 4.0]), fastmath.invert([0, 100, 255]))
+except ModuleNotFoundError as error:
+    print("Import failed:", error)
+```
+
+Python loads a module only once per session. After rebuilding `fastmath.cpp`,
+choose **Runtime → Restart session** before importing it again.
+
 The boundary has the same questions as every earlier ownership boundary:
 
 - **Copying:** with `pybind11/stl.h`, a Python list is converted into a new
